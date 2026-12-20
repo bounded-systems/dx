@@ -1,0 +1,38 @@
+[package]
+name = "dx-installer"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Bobby DeLanghe"]
+description = "Hermetic installer for dx development environment via Home Manager"
+
+[[bin]]
+name = "dx-installer"
+path = "src/main.rs"
+
+[dependencies]
+# Core dependencies
+anyhow = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+clap = { workspace = true, features = ["derive"] }
+
+# File system operations
+tempfile = { workspace = true }
+dirs = { workspace = true }
+fs2 = { workspace = true }
+
+# Crypto for checksums
+sha2 = { workspace = true }
+hex = { workspace = true }
+
+# Time handling
+chrono = { workspace = true, features = ["serde"] }
+
+# Process management
+which = { workspace = true }
+
+# OS utilities
+home = { workspace = true }
+libc = "0.2"

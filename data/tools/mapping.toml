@@ -1,0 +1,429 @@
+# Curated tool-to-nixpkgs mapping for dx router
+# This file is embedded at compile time for fast lookups
+
+[[tool]]
+name = "git"
+aliases = ["gitk", "git-upload-pack", "git-receive-pack"]
+packages = [
+  { flake_attr = "git", bin = "git" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Distributed version control system"
+
+[[tool]]
+name = "jq"
+packages = [
+  { flake_attr = "jq", bin = "jq" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Command-line JSON processor"
+
+[[tool]]
+name = "just"
+packages = [
+  { flake_attr = "just", bin = "just" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]  
+notes = "Command runner and build tool"
+
+[[tool]]
+name = "cargo"
+aliases = ["rustc", "rustfmt", "clippy", "rust-analyzer"]
+packages = [
+  { flake_attr = "rustc", bin = "cargo" },
+  { flake_attr = "rustc", bin = "rustc" },
+  { flake_attr = "rustfmt", bin = "rustfmt" },
+  { flake_attr = "clippy", bin = "cargo-clippy" },
+  { flake_attr = "rust-analyzer", bin = "rust-analyzer" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Rust toolchain and package manager"
+
+[[tool]]
+name = "node"
+aliases = ["npm", "npx", "nodejs"]
+packages = [
+  { flake_attr = "nodejs_20", bin = "node" },
+  { flake_attr = "nodejs_20", bin = "npm" },
+  { flake_attr = "nodejs_20", bin = "npx" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Node.js JavaScript runtime (LTS version)"
+
+[[tool]]
+name = "python"
+aliases = ["python3", "pip", "pip3"]
+packages = [
+  { flake_attr = "python3", bin = "python3" },
+  { flake_attr = "python3", bin = "pip" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Python 3 interpreter and package manager"
+
+[[tool]]
+name = "ruby"
+aliases = ["gem", "bundle", "rake", "irb"]
+packages = [
+  { flake_attr = "ruby_3_2", bin = "ruby" },
+  { flake_attr = "ruby_3_2", bin = "gem" },
+  { flake_attr = "ruby_3_2", bin = "bundle" },
+  { flake_attr = "ruby_3_2", bin = "rake" },
+  { flake_attr = "ruby_3_2", bin = "irb" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Ruby interpreter and package tools"
+
+[[tool]]
+name = "docker"
+packages = [
+  { flake_attr = "docker", bin = "docker" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Container platform client"
+
+[[tool]] 
+name = "docker-compose"
+packages = [
+  { flake_attr = "docker-compose", bin = "docker-compose" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Multi-container Docker application orchestration"
+
+[[tool]]
+name = "nix"
+aliases = ["nix-build", "nix-shell", "nix-env", "nix-channel"]
+packages = [
+  { flake_attr = "nix", bin = "nix" },
+  { flake_attr = "nix", bin = "nix-build" },
+  { flake_attr = "nix", bin = "nix-shell" },
+  { flake_attr = "nix", bin = "nix-env" },
+  { flake_attr = "nix", bin = "nix-channel" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Nix package manager and tools"
+
+[[tool]]
+name = "curl"
+packages = [
+  { flake_attr = "curl", bin = "curl" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Data transfer tool"
+
+[[tool]]
+name = "wget"
+packages = [
+  { flake_attr = "wget", bin = "wget" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Network downloader"
+
+[[tool]]
+name = "tree"
+packages = [
+  { flake_attr = "tree", bin = "tree" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Directory tree display"
+
+[[tool]]
+name = "rg"
+aliases = ["ripgrep"]
+packages = [
+  { flake_attr = "ripgrep", bin = "rg" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Fast text search tool"
+
+[[tool]]
+name = "fd"
+packages = [
+  { flake_attr = "fd", bin = "fd" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Fast alternative to find"
+
+[[tool]]
+name = "bat"
+packages = [
+  { flake_attr = "bat", bin = "bat" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Cat with syntax highlighting"
+
+[[tool]]
+name = "direnv"
+packages = [
+  { flake_attr = "direnv", bin = "direnv" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Environment variable loader"
+
+[[tool]]
+name = "gh"
+packages = [
+  { flake_attr = "gh", bin = "gh" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "GitHub CLI tool"
+
+[[tool]]
+name = "kubectl"
+aliases = ["k"]
+packages = [
+  { flake_attr = "kubectl", bin = "kubectl" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Kubernetes command line tool"
+
+# Extended curated mappings for comprehensive dev tool coverage
+
+[[tool]]
+name = "make"
+aliases = ["gmake"]
+packages = [
+  { flake_attr = "gnumake", bin = "make" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "GNU Make build automation tool - prefer over macOS BSD make"
+
+[[tool]]
+name = "cmake"
+packages = [
+  { flake_attr = "cmake", bin = "cmake" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Cross-platform build system generator"
+
+[[tool]]
+name = "ninja"
+packages = [
+  { flake_attr = "ninja", bin = "ninja" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Small build system with focus on speed"
+
+[[tool]]
+name = "pkg-config"
+packages = [
+  { flake_attr = "pkgconfig", bin = "pkg-config" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Library metadata query tool"
+
+[[tool]]
+name = "openssl"
+packages = [
+  { flake_attr = "openssl", bin = "openssl" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Cryptography and TLS toolkit - prefer over macOS LibreSSL"
+
+[[tool]]
+name = "tar"
+aliases = ["gtar"]
+packages = [
+  { flake_attr = "gnutar", bin = "tar" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "GNU tar archiver - prefer over macOS BSD tar for consistency"
+
+[[tool]]
+name = "unzip"
+packages = [
+  { flake_attr = "unzip", bin = "unzip" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "ZIP archive extraction utility"
+
+[[tool]]
+name = "zip"
+packages = [
+  { flake_attr = "zip", bin = "zip" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "ZIP archive creation utility"
+
+[[tool]]
+name = "gzip"
+packages = [
+  { flake_attr = "gzip", bin = "gzip" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "GNU gzip compression utility"
+
+[[tool]]
+name = "zstd"
+packages = [
+  { flake_attr = "zstd", bin = "zstd" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Zstandard compression algorithm"
+
+[[tool]]
+name = "gpg"
+aliases = ["gpg2"]
+packages = [
+  { flake_attr = "gnupg", bin = "gpg" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "GNU Privacy Guard - OpenPGP encryption and signing"
+
+[[tool]]
+name = "age"
+packages = [
+  { flake_attr = "age", bin = "age" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Modern encryption tool with small explicit keys"
+
+[[tool]]
+name = "sops"
+packages = [
+  { flake_attr = "sops", bin = "sops" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Secrets OPerationS - editor with encryption"
+
+[[tool]]
+name = "yq"
+packages = [
+  { flake_attr = "yq-go", bin = "yq" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Command-line YAML processor (Go version)"
+
+[[tool]]
+name = "fzf"
+packages = [
+  { flake_attr = "fzf", bin = "fzf" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Command-line fuzzy finder"
+
+[[tool]]
+name = "terraform"
+packages = [
+  { flake_attr = "terraform", bin = "terraform" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Infrastructure as Code tool"
+
+[[tool]]
+name = "terragrunt"
+packages = [
+  { flake_attr = "terragrunt", bin = "terragrunt" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Terraform wrapper for DRY configurations"
+
+[[tool]]
+name = "helm"
+packages = [
+  { flake_attr = "kubernetes-helm", bin = "helm" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Kubernetes package manager"
+
+[[tool]]
+name = "kustomize"
+packages = [
+  { flake_attr = "kustomize", bin = "kustomize" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Kubernetes configuration customization tool"
+
+[[tool]]
+name = "awscli"
+aliases = ["aws"]
+packages = [
+  { flake_attr = "awscli2", bin = "aws" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Amazon Web Services CLI v2"
+
+[[tool]]
+name = "go"
+packages = [
+  { flake_attr = "go", bin = "go" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Go programming language"
+
+[[tool]]
+name = "deno"
+packages = [
+  { flake_attr = "deno", bin = "deno" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Secure TypeScript/JavaScript runtime"
+
+[[tool]]
+name = "yarn"
+packages = [
+  { flake_attr = "yarn", bin = "yarn" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Fast, reliable, and secure dependency manager"
+
+[[tool]]
+name = "pnpm"
+packages = [
+  { flake_attr = "nodePackages.pnpm", bin = "pnpm" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Fast, disk space efficient package manager"
+
+[[tool]]
+name = "bun"
+packages = [
+  { flake_attr = "bun", bin = "bun" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Fast all-in-one JavaScript runtime"
+
+[[tool]]
+name = "git-lfs"
+packages = [
+  { flake_attr = "git-lfs", bin = "git-lfs" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Git Large File Storage"
+
+# GNU Coreutils - critical for script compatibility
+
+[[tool]]
+name = "ls"
+aliases = ["gls"]
+packages = [
+  { flake_attr = "coreutils", bin = "ls" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "GNU ls - prefer over macOS BSD version for consistency"
+
+[[tool]]
+name = "find"
+aliases = ["gfind"]
+packages = [
+  { flake_attr = "findutils", bin = "find" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "GNU find - prefer over macOS BSD version for consistency"
+
+[[tool]]
+name = "sed"
+aliases = ["gsed"]
+packages = [
+  { flake_attr = "gnused", bin = "sed" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "GNU sed - prefer over macOS BSD version for consistency"
+
+[[tool]]
+name = "awk"
+aliases = ["gawk"]
+packages = [
+  { flake_attr = "gawk", bin = "awk" },
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "GNU awk - prefer over macOS version for consistency"

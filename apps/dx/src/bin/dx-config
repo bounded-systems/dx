@@ -1,0 +1,89 @@
+#!/bin/zsh
+
+usage() {
+    cat <<EOF
+Usage: dx config COMMAND [OPTIONS]
+
+Commands:
+    enable      Enable DX functionality
+    disable     Disable DX functionality
+    status      Show current DX status
+EOF
+    exit 1
+}
+
+# Default config location
+config_file="$HOME/.config/dx/config.toml"
+config_dir="$(dirname "$config_file")"
+
+# Helper to ensure config directory exists
+ensure_config_dir() {
+    if [[ ! -d "$config_dir" ]]; then
+        mkdir -p "$config_dir"
+    fi
+}
+
+# Helper to ensure config file exists with settings table
+ensure_config_file() {
+    if [[ ! -f "$config_file" ]]; then
+        ensure_config_dir
+        echo -e "[settings]\ndisabled = false" > "$config_file"
+    fi
+}
+
+# Helper to update config
+update_config() {
+    local value="$1"
+    ensure_config_file
+
+    # Use awk to update or add disabled setting
+    if grep -q '^[[:space:]]*disabled[[:space:]]*=' "$config_file"; then
+        awk -v val="$value" '
+            /^[[:space:]]*disabled[[:space:]]*=/ {
+                print "disabled = " val
+                next
+            }
+            { print }
+        ' "$config_file" > "${config_file}.tmp" && mv "${config_file}.tmp" "$config_file"
+    else
+        # If settings table exists, add under it
+        if grep -q '^\[settings\]' "$config_file"; then
+            awk -v val="$value" '
+                /^\[settings\]/ {
+                    print
+                    print "disabled = " val
+                    next
+                }
+                { print }
+            ' "$config_file" > "${config_file}.tmp" && mv "${config_file}.tmp" "$config_file"
+        else
+            # No settings table, add it with our setting
+            echo -e "[settings]\ndisabled = $value" > "$config_file"
+        fi
+    fi
+}
+
+case "$1" in
+    enable)
+        update_config "false"
+        echo "✓ DX enabled via config"
+        echo "note: changes will take effect in new shell sessions"
+        ;;
+    disable)
+        update_config "true"
+        echo "✓ DX disabled via config"
+        echo "note: changes will take effect in new shell sessions"
+        ;;
+    status)
+        if [[ -f "$config_file" ]] && grep -q '^[[:space:]]*disabled[[:space:]]*=[[:space:]]*true' "$config_file"; then
+            echo "DX is currently disabled via config"
+        elif [[ -n "${DX_DISABLE:-}" && "$DX_DISABLE" != "0" ]]; then
+            echo "DX is currently disabled via environment variable"
+        else
+            echo "DX is currently enabled"
+        fi
+        ;;
+    *)
+        usage
+        ;;
+esac

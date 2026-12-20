@@ -1,0 +1,20 @@
+# ShellCheck configuration for dx core
+# Enforce POSIX sh compliance
+
+# Shell dialect (strict POSIX)
+shell=sh
+
+# Enable all checks
+enable=all
+
+# Known suppressions (keep minimal)
+# SC1090: Can't follow non-constant source (dynamic index loading)
+# SC2086: Double quote to prevent globbing (intentional in some $FETCH cases)
+# SC2154: Variable is referenced but not assigned (XDG vars from environment)
+
+# Disabled checks (none - we want strict compliance)
+# disable=
+
+# Additional strictness
+check-sourced=true
+external-sources=false

@@ -1,0 +1,18 @@
+# Nix-related files
+.devenv
+.direnv
+.pre-commit-config.yaml
+result
+result-*
+
+# Rust-related files
+target/
+**/*.rs.bk
+Cargo.lock
+
+# Editor and system files
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*~

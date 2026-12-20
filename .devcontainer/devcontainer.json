@@ -1,0 +1,21 @@
+{
+    "name": "dx-nix-devpod",
+    "image": "ghcr.io/nixos/nix:latest",
+    "workspaceFolder": "/work",
+    "mounts": [],
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "jnoortheen.nix-ide",
+                "rust-lang.rust-analyzer"
+            ]
+        }
+    },
+    "containerEnv": {
+        "NIX_CONFIG": "experimental-features = nix-command flakes",
+        "DX_STRICT_PATH": "1",
+        "DX_NO_LOCK": "1"
+    },
+    "postCreateCommand": "nix develop .#pure --no-write-lock-file --accept-flake-config -c true",
+    "overrideCommand": false
+}

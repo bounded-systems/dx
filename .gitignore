@@ -1,0 +1,20 @@
+# Purity policy overrides (local only)
+.dx/purity.local.toml
+.dx/purity-*.json
+
+# Nix artifacts (prefer global gitignore but backup here)
+.direnv/
+.envrc.local
+.envrc.mode
+result
+result-*
+nix-result
+nix-result-*
+.#*
+
+# IDE and editor files (prefer global gitignore but backup here)
+.cursor/
+.cursorignore
+.rgitignore
+target/verification/
+.dx/

@@ -1,0 +1,36 @@
+[package]
+name = "dx-updater"
+version = "0.1.0"
+edition = "2021"
+description = "Self-update functionality for dx CLI"
+license = "MIT"
+authors = ["Bobby DeLanghe"]
+
+[dependencies]
+# Workspace dependencies
+anyhow = { workspace = true }
+thiserror = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+chrono = { workspace = true }
+dirs = { workspace = true }
+
+# File system operations and locking
+fs2 = "0.4"
+
+# Process management
+which = "6"
+
+# Path utilities
+home = "0.5"
+
+# Hash computation for store paths
+sha2 = "0.10"
+hex = "0.4"
+md5 = "0.7"
+
+# Target system detection
+target-lexicon = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

@@ -1,0 +1,12 @@
+[package]
+name = "env"
+version = "0.1.0"
+edition = "2021"
+description = "Environment detection and PATH gating for dx"
+license = "MIT"
+authors = ["Bobby DeLanghe"]
+
+[dependencies]
+# Minimal dependencies for fastest startup
+# No serde, no config parsing - just compiled logic
+clap = { version = "4.4", features = ["derive"] }

@@ -1,0 +1,111 @@
+# Purity policy for development environment
+# This file defines what kinds of "impurity" are explicitly allowed
+# and helps measure/ratchet toward more reproducible builds over time.
+
+[allow.paths]
+# Allowed host paths in PATH (prefix allowlist)
+# These are the only non-Nix paths permitted in clean baseline
+prefix = [
+  "/nix/store",                     # Nix store paths (always clean)
+  "/Users/bobby/.nix-profile/bin",  # User nix profile
+  "/run/current-system/sw/bin",     # NixOS system paths
+  "/nix/var/nix/profiles/default/bin", # Default nix profile
+  "/Users/bobby/.config/dx/bin",    # dx shim layer (controlled)
+]
+
+# System baseline directories - provided by macOS, always allowed
+[baseline.paths]
+prefix = [
+  "/bin",                          # Core POSIX utilities
+  "/sbin",                         # System admin tools (mount, ifconfig, launchd)
+  "/usr/bin"                       # Extended system utilities (env, xargs, etc.)
+]
+
+# Migratable directories - warn but allow, prefer Nix equivalents
+[migratable.paths] 
+prefix = [
+  "/usr/sbin"                      # System admin tools that could be from Nix
+]
+
+# Polluting directories - deny by default, untracked host changes
+[polluting.paths]
+prefix = [
+  "/usr/local/bin",                # Homebrew, Docker Desktop, etc.
+  "/usr/local/sbin",               # Homebrew system tools
+  "/opt/homebrew/bin",             # Apple Silicon Homebrew
+  "/opt/homebrew/sbin",            # Apple Silicon Homebrew system tools
+  "/opt/local/bin",                # MacPorts
+  "/opt/local/sbin"                # MacPorts system tools
+]
+
+[allow.tools]
+# Allowed host tools (by command name) even if not from /nix/store
+# These tools can come from the host system when needed
+names = [
+  "docker",    # Container runtime client (daemon runs on host)
+  "colima",    # Docker Desktop alternative for macOS
+  "git"        # Version control system (host version often preferred)
+]
+
+[allow.env]
+# Allowed environment variables to inherit from host
+# These are considered safe/necessary for development
+names = [
+  "SSH_AUTH_SOCK",      # SSH agent socket for git/deployment
+  "GIT_SSH_COMMAND",    # Custom git SSH command
+  "EDITOR",             # User's preferred editor
+  "PAGER",              # User's preferred pager
+  "LANG",               # Locale settings
+  "LC_ALL",             # Locale settings
+  "TERM",               # Terminal type
+  "SHELL"               # User's shell preference
+]
+
+[allow.unfree]
+# Allowed unfree packages (by pname, not attr path)
+# Start with current unfree dependencies, reduce over time
+pnames = [
+  # Add specific unfree packages here as needed
+  # Example: "zoom-us", "slack", "some-proprietary-sdk"
+]
+
+[deny.tools]
+# Hard denials: fail the audit if found in PATH
+# These tools should never be used in our builds
+names = [
+  "brew",     # Homebrew should not be used in builds
+  "pip",      # Python packages should come from Nix
+  "npm",      # Node packages should come from Nix  
+  "gem",      # Ruby gems should come from Nix
+  "cargo-install"  # Rust crates should come from Nix
+]
+
+[deny.env]
+# Environment variables that should never be inherited
+# These could leak secrets or break reproducibility
+prefix = [
+  "HOMEBREW_",           # Homebrew-specific vars
+  "GITHUB_TOKEN",        # Secrets should be explicit
+  "AWS_SECRET_ACCESS_KEY",  # AWS secrets
+  "OPENAI_API_KEY",      # API keys
+  "ANTHROPIC_API_KEY"    # API keys
+]
+
+[policy]
+# Audit severity policy - enforce clean baseline with macOS system awareness
+warnings_as_errors = false           # Show violations but don't fail builds yet
+max_path_violations = 0              # Zero tolerance for polluting paths in baseline
+max_host_tools = 3                   # Minimal allowance for necessary host tools
+
+# Directory categories (aligned with new dx-config schema)
+baseline_dirs = ["/bin", "/sbin", "/usr/bin"]    # System baseline (always allowed)
+migratable_dirs = ["/usr/sbin"]                   # Warn but allow (prefer Nix)
+polluting_dirs = ["/usr/local/bin", "/opt/homebrew/bin", "/opt/local/bin"]  # Deny by default
+
+# Audit scoring weights
+[policy.scoring]
+polluting_path_weight = -20          # Heavy penalty for polluting directories  
+migratable_path_weight = -5          # Moderate penalty for migratable directories
+baseline_path_weight = 0             # No penalty for system baseline
+store_path_weight = +10              # Bonus for /nix/store paths
+shim_layer_weight = +10              # Bonus for using dx shim layer

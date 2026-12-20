@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# === dx Master Setup - Three-Phase Installation ===
+# Orchestrates: bootstrap.sh → install.sh → setup.sh
+# Usage: curl -fsSL <url>/dx-setup | bash
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+echo "🎯 dx Master Setup - Deterministic Development Environment"
+echo "   Phase 1: Bootstrap (get Nix)"
+echo "   Phase 2: Install (get dx)"
+echo "   Phase 3: Setup (lock environment)"
+echo ""
+
+# === Phase 1: Bootstrap ===
+echo "🚀 Phase 1: Bootstrapping Nix..."
+if [ -x "$SCRIPT_DIR/bootstrap-minimal.sh" ]; then
+    "$SCRIPT_DIR/bootstrap-minimal.sh"
+elif [ -x "$SCRIPT_DIR/bootstrap.sh" ]; then
+    echo "ℹ️  Using legacy bootstrap.sh"
+    "$SCRIPT_DIR/bootstrap.sh"
+else
+    echo "❌ No bootstrap script found" >&2
+    exit 1
+fi
+
+echo ""
+echo "✅ Phase 1 complete - Nix available"
+
+# === Phase 2: Install ===
+echo ""
+echo "🔧 Phase 2: Installing dx binary..."
+if [ -x "$SCRIPT_DIR/install.sh" ]; then
+    "$SCRIPT_DIR/install.sh" "$SCRIPT_DIR"
+else
+    echo "❌ install.sh not found" >&2
+    exit 1
+fi
+
+echo ""
+echo "✅ Phase 2 complete - dx binary available"
+
+# === Phase 3: Setup ===
+echo ""
+echo "🔒 Phase 3: Environment hardening..."
+if [ -x "$SCRIPT_DIR/setup.sh" ]; then
+    "$SCRIPT_DIR/setup.sh"
+else
+    echo "❌ setup.sh not found" >&2
+    exit 1
+fi
+
+echo ""
+echo "✅ Phase 3 complete - Environment hardened"
+
+# === Final Status ===
+echo ""
+echo "🎉 dx Master Setup Complete!"
+echo ""
+echo "📋 Summary:"
+echo "   ✅ Nix available at ~/.dx/bin/nix"
+echo "   ✅ dx binary at ~/.dx/bin/dx"
+echo "   ✅ PATH hardened to ~/.dx/bin:/bin:/sbin"
+echo "   ✅ ZDOTDIR managed at ~/.dx/zdotdir"
+echo "   ✅ PATH guard system active"
+echo ""
+echo "🎯 Quick verification:"
+echo "   exec zsh           # Start new hardened shell"
+echo "   dx --version       # Verify dx works"
+echo "   echo \$PATH         # Should be strict"
+echo ""
+echo "📚 Documentation: see INSTALLER-PATH-GUARD.md for details"
+echo "🛟 Support: view ~/.dx/README-path-guard.md for operations"

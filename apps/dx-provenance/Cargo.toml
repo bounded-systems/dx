@@ -1,0 +1,30 @@
+[package]
+name = "dx-provenance"
+version = "0.1.0"
+edition = "2021"
+description = "Supply chain metadata and audit trails for dx dotfiles deployment"
+license = "MIT"
+authors = ["Bobby DeLanghe"]
+
+[dependencies]
+# CLI and error handling
+clap = { workspace = true, features = ["derive", "color"] }
+anyhow = { workspace = true }
+colored = "2.0"
+
+# Serialization for provenance data
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+# Time handling
+time = { version = "0.3", features = ["macros", "formatting", "serde"] }
+
+# Git operations
+git2 = "0.18"
+
+# System information
+sysinfo = "0.30"
+hostname = "0.3"
+
+# Filesystem operations
+dirs = { workspace = true }

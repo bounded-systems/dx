@@ -1,0 +1,9 @@
+[build]
+rustflags = ["-C", "debuginfo=0"]
+incremental = false
+
+[term]
+verbose = false
+
+[registries.crates-io]
+protocol = "sparse"

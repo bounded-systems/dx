@@ -1,0 +1,47 @@
+# Curated tool mappings for dx routing
+# This file maps common development tools to their Nix package equivalents
+
+[[tool]]
+name = "git"
+aliases = []
+packages = [
+    { flake_attr = "git", bin = "git" }
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Git version control system"
+
+[[tool]]
+name = "curl"
+aliases = []
+packages = [
+    { flake_attr = "curl", bin = "curl" }
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Command line HTTP client"
+
+[[tool]]
+name = "jq"
+aliases = []
+packages = [
+    { flake_attr = "jq", bin = "jq" }
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "JSON processor"
+
+[[tool]]
+name = "ripgrep"
+aliases = ["rg"]
+packages = [
+    { flake_attr = "ripgrep", bin = "rg" }
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Fast text search tool"
+
+[[tool]]
+name = "fd"
+aliases = []
+packages = [
+    { flake_attr = "fd", bin = "fd" }
+]
+platforms = ["x86_64-linux", "aarch64-linux", "x86_64-darwin", "aarch64-darwin"]
+notes = "Fast find alternative"

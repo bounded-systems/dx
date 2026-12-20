@@ -1,0 +1,178 @@
+name: DX Zsh Hardening CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  workflow_dispatch: # Allow manual triggering
+
+env:
+  CARGO_TERM_COLOR: always
+  # apps/dx/build.rs refuses a non-Nix cargo; these jobs use the rustup toolchain.
+  DX_ALLOW_FOREIGN_CARGO: "1"
+
+jobs:
+  build-and-check:
+    runs-on: macos-latest
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      with:
+        fetch-depth: 0 # Need full history for provenance tracking
+    
+    - name: Set up Rust
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        components: clippy, rustfmt
+    
+    - name: Cache Rust dependencies
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          target
+        key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+        restore-keys: |
+          ${{ runner.os }}-cargo-
+    
+    - name: Check Rust formatting
+      run: cargo fmt --all -- --check
+    
+    - name: Run Clippy
+      run: cargo clippy --workspace --all-features -- -D warnings
+    
+    - name: Build workspace
+      run: cargo build --workspace --release
+    
+    - name: Run tests
+      run: cargo test --workspace --all-features
+    
+    - name: Run dx-check health monitoring
+      run: |
+        # Run health checks (may fail in CI environment, but we want to test the tool)
+        ./target/release/dx-check all --format json > dx-check-results.json || true
+        cat dx-check-results.json
+        
+        # Verify the tool at least runs without crashing
+        ./target/release/dx-check --help
+    
+    - name: Run dx-provenance tracking
+      run: |
+        # Record CI provenance
+        ./target/release/dx-provenance record --message "CI build ${{ github.run_number }}" || true
+        
+        # Show provenance information
+        ./target/release/dx-provenance show --format json || true
+        
+        # Verify provenance tool works
+        ./target/release/dx-provenance --help
+    
+    - name: Upload build artifacts
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: dx-tools-${{ github.run_number }}
+        path: |
+          target/release/dx-check
+          target/release/dx-provenance
+          dx-check-results.json
+        retention-days: 30
+    
+    - name: Check for security vulnerabilities
+      run: |
+        cargo install cargo-audit || true
+        cargo audit --format json > security-audit.json || true
+        cat security-audit.json || true
+    
+    - name: Upload security audit
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: security-audit-${{ github.run_number }}
+        path: security-audit.json
+        retention-days: 30
+
+  scope-validation:
+    runs-on: macos-latest
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+    
+    - name: Set up Rust
+      uses: dtolnay/rust-toolchain@stable
+    
+    - name: Cache Rust dependencies
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/registry
+          ~/.cargo/git
+          target
+        key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+    
+    # gh-dx-guard is archived (archive/crates/gh-dx-guard) and not a workspace member;
+    # check the real workspace packages instead.
+    - name: Check workspace packages
+      run: cargo check --workspace
+
+    - name: Comment on PR with results
+      # Fork and Dependabot PRs get a read-only token; skip rather than fail.
+      if: >-
+        failure()
+        && github.event.pull_request.head.repo.full_name == github.repository
+        && github.actor != 'dependabot[bot]'
+      uses: actions/github-script@v7
+      with:
+        script: |
+          await github.rest.issues.createComment({
+            issue_number: context.issue.number,
+            owner: context.repo.owner,
+            repo: context.repo.repo,
+            body: '**scope-validation**: `cargo check --workspace` failed for this PR. See the CI logs for details.'
+          });
+
+  integration-test:
+    runs-on: macos-latest
+    needs: build-and-check
+    
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+    
+    - name: Set up Rust  
+      uses: dtolnay/rust-toolchain@stable
+    
+    - name: Download build artifacts
+      uses: actions/download-artifact@v4
+      with:
+        name: dx-tools-${{ github.run_number }}
+        path: ./tools
+    
+    - name: Make tools executable
+      run: chmod +x ./tools/*
+    
+    - name: Integration test - full workflow
+      run: |
+        echo "Testing integrated dx tools workflow..."
+        
+        # Test provenance recording
+        ./tools/dx-provenance record --message "Integration test"
+        
+        # Show provenance
+        ./tools/dx-provenance show
+        
+        # Verify provenance
+        ./tools/dx-provenance verify
+        
+        # Test health checks
+        ./tools/dx-check --help
+        
+        echo "✅ Integration tests passed"

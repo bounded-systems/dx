@@ -1,0 +1,24 @@
+[package]
+name = "dx-check"
+version = "0.1.0"
+edition = "2021"
+description = "Policy enforcement and health monitoring for dx dotfiles system"
+license = "MIT"
+authors = ["Bobby DeLanghe"]
+
+[dependencies]
+# CLI and error handling
+clap = { workspace = true, features = ["derive", "color"] }
+anyhow = { workspace = true }
+colored = "2.0"
+
+# Serialization for reports
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+# Filesystem operations
+dirs = { workspace = true }
+regex = { workspace = true }
+
+# Process execution
+which = "6.0"

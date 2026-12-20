@@ -1,0 +1,6 @@
+[core]
+    pager = cat
+
+[color]
+    # Keep color output even though we're not using a pager
+    ui = auto
