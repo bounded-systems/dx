@@ -36,7 +36,21 @@ jobs:
           }
       
       - name: Validate flake.nix
-        run: nix flake check --keep-going
+        run: |
+          rc=0; nix flake check --keep-going > check.txt 2>&1 || rc=$?
+          cat check.txt
+          note() { local m=$2; m=${m//'%'/%25}; m=${m//$'\n'/%0A}; echo "::$3 title=$1::$m"; }
+          if [ "$rc" -ne 0 ]; then note "flake check" "$(grep -vE 'copying path|^building|fetching|these .* paths' check.txt | tail -c 14000)" error; fi
+          cat > home.nix.expr <<'NIX'
+          { ref, file }: let f = builtins.getFlake ref; p = import f.inputs.nixpkgs { system = "aarch64-darwin"; config.allowUnfree = true; }; in (f.inputs.home-manager.lib.homeManagerConfiguration { pkgs = p; extraSpecialArgs = { dx = null; }; modules = [ "${f}/${file}" ]; }).activationPackage.drvPath
+          NIX
+          out=""
+          for ref in 7ef68e91860ab31c6e8c3b4361afb2d407092315 520cb61ce504e9325a9a22422e3d1ab3acafe0cf; do
+            for c in bobby bobby-pure; do out+="$ref $c $(nix eval --raw "github:bounded-systems/dx/$ref#homeConfigurations.$c.activationPackage.drvPath" 2>&1 | tail -n 3 | tail -c 400)"$'\n'; done
+            for h in home.nix home-pure.nix; do out+="$ref $h $(nix eval --impure --raw --expr "import ./home.nix.expr { ref = \"github:bounded-systems/dx/$ref\"; file = \"$h\"; }" 2>&1 | tail -n 4 | tail -c 500)"$'\n'; done
+          done
+          note "home configs" "$out" notice
+          exit "$rc"
       
       - name: Verify flake.lock freshness
         run: |
