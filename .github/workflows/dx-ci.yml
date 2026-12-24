@@ -6,63 +6,32 @@ on:
   pull_request:
     branches: [main]
 
-jobs:
-  flake-check:
-    name: Flake validation
-    runs-on: macos-14
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        
-      - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@v12
-        with:
-          extra-conf: |
-            accept-flake-config = true
-            
-      - name: Setup Nix Cache
-        uses: DeterminateSystems/magic-nix-cache-action@v7
-        
-      - name: Flake check
-        run: nix flake check --accept-flake-config
-        
-      - name: Build dx
-        run: nix build --accept-flake-config .#dx
-        
-      - name: Build dx-installer
-        run: nix build --accept-flake-config .#dx-installer
-        
-      - name: Test offline build (proves lock sufficiency)
-        run: |
-          nix build --accept-flake-config --offline .#dx || echo "Expected: cache not warm on first run"
+permissions:
+  contents: read
 
-  smoke-test:
-    name: Smoke test
-    runs-on: macos-14
+jobs:
+  workspace-check:
+    name: Workspace check
+    runs-on: ubuntu-latest
+    env:
+      # apps/dx/build.rs refuses a cargo that does not come from Nix unless this is set.
+      DX_ALLOW_FOREIGN_CARGO: "1"
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-        
-      - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@v12
-        with:
-          extra-conf: |
-            accept-flake-config = true
-            
-      - name: Setup Nix Cache
-        uses: DeterminateSystems/magic-nix-cache-action@v7
-        
-      - name: Run smoke test
-        run: ./tests/smoke.sh --fresh-home
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # rust-toolchain.toml pins the version; rustup installs it on first use.
+      - name: Check workspace packages
+        run: cargo check --workspace --locked
 
   guard-repo:
     name: Repository guards
-    # Our own runner (exe-dx-pr, home's hosts/bd-ci-eval/runners.tsv): GitHub-hosted minutes stay at $0.
+    # Hosted Linux is free for a public repository, and no self-hosted runner is registered here.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, linux-x64, pr-untrusted]
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         
       - name: Guard - No crate-level profiles
         run: |
@@ -96,47 +65,3 @@ jobs:
           fi
           
           exit $viol
-
-  determinism:
-    name: Determinism validation
-    runs-on: macos-14
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        
-      - name: Install Nix
-        uses: DeterminateSystems/nix-installer-action@v12
-        with:
-          extra-conf: |
-            accept-flake-config = true
-            
-      - name: Build twice - verify reproducible
-        run: |
-          set -euo pipefail
-          
-          # Build dx twice and compare store paths
-          path1=$(nix build --accept-flake-config --no-link --print-out-paths .#dx)
-          path2=$(nix build --accept-flake-config --no-link --print-out-paths .#dx)
-          
-          if [[ "$path1" != "$path2" ]]; then
-            echo "::error::Non-deterministic build detected"
-            echo "Build 1: $path1"
-            echo "Build 2: $path2"
-            exit 1
-          fi
-          
-          echo "✅ Deterministic build confirmed: $path1"
-          
-      - name: Verify flake.lock is committed
-        run: |
-          if [[ ! -f flake.lock ]]; then
-            echo "::error::flake.lock missing - run 'nix flake update' and commit"
-            exit 1
-          fi
-          
-          if ! git ls-files --error-unmatch flake.lock >/dev/null 2>&1; then
-            echo "::error::flake.lock not committed"
-            exit 1
-          fi
-          
-          echo "✅ flake.lock is committed"

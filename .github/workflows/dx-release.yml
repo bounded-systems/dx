@@ -1,0 +1,103 @@
+name: dx release validation
+
+# Hosted macOS jobs run for a published release or by hand, never on pull requests or pushes.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  flake-check:
+    name: Flake validation
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@7993355175c2765e5733dae74f3e0786fe0e5c4f # v12
+        with:
+          extra-conf: |
+            accept-flake-config = true
+            
+      - name: Setup Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@b46e247b898aa56e6d2d2e728dc6df6c84fdb738 # v7
+        
+      - name: Flake check
+        run: nix flake check --accept-flake-config
+        
+      - name: Build dx
+        run: nix build --accept-flake-config .#dx
+        
+      - name: Build dx-installer
+        run: nix build --accept-flake-config .#dx-installer
+        
+      - name: Test offline build (proves lock sufficiency)
+        run: |
+          nix build --accept-flake-config --offline .#dx || echo "Expected: cache not warm on first run"
+
+  smoke-test:
+    name: Smoke test
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@7993355175c2765e5733dae74f3e0786fe0e5c4f # v12
+        with:
+          extra-conf: |
+            accept-flake-config = true
+            
+      - name: Setup Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@b46e247b898aa56e6d2d2e728dc6df6c84fdb738 # v7
+        
+      - name: Run smoke test
+        run: ./tests/smoke.sh --fresh-home
+
+  determinism:
+    name: Determinism validation
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@7993355175c2765e5733dae74f3e0786fe0e5c4f # v12
+        with:
+          extra-conf: |
+            accept-flake-config = true
+            
+      - name: Build twice - verify reproducible
+        run: |
+          set -euo pipefail
+          
+          # Build dx twice and compare store paths
+          path1=$(nix build --accept-flake-config --no-link --print-out-paths .#dx)
+          path2=$(nix build --accept-flake-config --no-link --print-out-paths .#dx)
+          
+          if [[ "$path1" != "$path2" ]]; then
+            echo "::error::Non-deterministic build detected"
+            echo "Build 1: $path1"
+            echo "Build 2: $path2"
+            exit 1
+          fi
+          
+          echo "✅ Deterministic build confirmed: $path1"
+          
+      - name: Verify flake.lock is committed
+        run: |
+          if [[ ! -f flake.lock ]]; then
+            echo "::error::flake.lock missing - run 'nix flake update' and commit"
+            exit 1
+          fi
+          
+          if ! git ls-files --error-unmatch flake.lock >/dev/null 2>&1; then
+            echo "::error::flake.lock not committed"
+            exit 1
+          fi
+          
+          echo "✅ flake.lock is committed"
