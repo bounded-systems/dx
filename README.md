@@ -13,14 +13,14 @@ Everything possible is declarative and pinned via flake.lock. No external packag
 ### Step 1 — get the `dx` binary (this is the whole install, for most people)
 
 ```bash
-nix profile install "github:bdelanghe/dx#dx"
+nix profile install "github:bounded-systems/dx#dx"
 
 dx --version
 ```
 
 That's it. This builds and installs just the `dx` binary via this machine's *existing* Nix — no separate Nix runtime, no Home Manager activation, no PATH changes, nothing else touched. If you already have a working Nix (nix-darwin, Determinate, standalone), this is the only step you need.
 
-Prefer not to pollute your default profile? `nix build "github:bdelanghe/dx#dx"` and symlink `./result/bin/dx` onto your own PATH instead — same binary, your call on placement.
+Prefer not to pollute your default profile? `nix build "github:bounded-systems/dx#dx"` and symlink `./result/bin/dx` onto your own PATH instead — same binary, your call on placement.
 
 ### Step 2 — optional: full environment hardening
 
