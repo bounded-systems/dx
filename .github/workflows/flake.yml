@@ -15,19 +15,20 @@ on:
 jobs:
   validate:
     name: Validate
-    # Hosted Linux is free for a public repository, and no self-hosted runner is registered here.
+    # Our own runner (exe-dx-pr, home's hosts/bd-ci-eval/runners.tsv): GitHub-hosted minutes stay at $0.
+    # It has Nix with flakes on PATH (nix-eval), so the installer and cache steps run only on a hosted runner.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, nix-eval, pr-untrusted]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@v4
 
       - name: Install Nix
         if: runner.environment == 'github-hosted'
-        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+        uses: DeterminateSystems/nix-installer-action@main
 
       - name: Setup Magic Nix Cache
         if: runner.environment == 'github-hosted'
-        uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
+        uses: DeterminateSystems/magic-nix-cache-action@main
       
       - name: Check flake.lock tracked
         run: |
@@ -37,14 +38,7 @@ jobs:
           }
       
       - name: Validate flake.nix
-        run: |
-          rc=0; nix flake check --keep-going > check.txt 2>&1 || rc=$?
-          cat check.txt
-          if [ "$rc" -ne 0 ]; then
-            m=$(grep -aiE 'error|warning:|fail|Diff in|-->' check.txt | tail -c 12000); m=${m//'%'/%25}; m=${m//$'\n'/%0A}
-            echo "::error title=flake check::$m"
-          fi
-          exit "$rc"
+        run: nix flake check
       
       - name: Verify flake.lock freshness
         run: |
