@@ -115,8 +115,8 @@ echo "✅ PATH can be set to minimal allowlist"
 # Test 5: dx binary functionality
 echo "5️⃣  Testing dx binary..."
 
-# Build dx and test basic functionality
-DX_PATH=$(nix build --accept-flake-config --no-link --print-out-paths .#dx)
+# Build dx and test basic functionality (nix is not on the minimal PATH set above)
+DX_PATH=$(PATH="$CURRENT_PATH" nix build --accept-flake-config --no-link --print-out-paths .#dx)
 if ! "$DX_PATH/bin/dx" --version >/dev/null 2>&1; then
     echo "❌ dx binary not functional"
     exit 1
@@ -170,7 +170,7 @@ echo "✅ Directory structure valid"
 
 # Test 8: Nix flake check (comprehensive validation)
 echo "8️⃣  Running comprehensive flake check..."
-if ! nix flake check --accept-flake-config; then
+if ! PATH="$CURRENT_PATH" nix flake check --accept-flake-config; then
     echo "❌ Flake check failed"
     exit 1
 fi
