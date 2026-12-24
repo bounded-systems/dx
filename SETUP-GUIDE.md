@@ -3,7 +3,7 @@
 ## Just want the `dx` binary?
 
 ```bash
-nix profile install "github:bdelanghe/dx#dx"
+nix profile install "github:bounded-systems/dx#dx"
 ```
 
 That's the whole thing, if you already have a working flakes-enabled Nix (which this repo assumes — nix-darwin, Determinate, standalone, whatever). No separate Nix runtime, no Home Manager activation, no PATH or shell changes. Stop reading here unless you specifically want the rest.
