@@ -115,7 +115,10 @@ jobs:
         path: ./tools
     
     - name: Make tools executable
-      run: chmod +x ./tools/*
+      run: |
+        # The artifact keeps paths from the repository root, so the binaries arrive in target/release.
+        mv ./tools/target/release/* ./tools/
+        chmod +x ./tools/dx-check ./tools/dx-provenance
     
     - name: Integration test - full workflow
       run: |
