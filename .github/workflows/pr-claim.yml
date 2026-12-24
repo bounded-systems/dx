@@ -1,0 +1,20 @@
+name: pr-claim
+
+# The organization ruleset requires the check `pr-claim / pr-claim` on main. This file is what
+# reports it. It passes when the pull request names an open, claimed issue: `Closes #N`, or
+# `Claim-issue: owner/repo#N` on its own line.
+on:
+  # `edited`, so that adding the issue to the pull request text runs the check again.
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  pr-claim:
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    uses: bounded-systems/.github/.github/workflows/_pr-claim.yml@dea8bff2e3d2faba5c9ba735583d9e286b7f0b32 # .github#440
