@@ -37,7 +37,14 @@ jobs:
           }
       
       - name: Validate flake.nix
-        run: nix flake check
+        run: |
+          rc=0; nix flake check --keep-going > check.txt 2>&1 || rc=$?
+          cat check.txt
+          if [ "$rc" -ne 0 ]; then
+            m=$(grep -aiE 'error|warning:|fail|Diff in|-->' check.txt | tail -c 12000); m=${m//'%'/%25}; m=${m//$'\n'/%0A}
+            echo "::error title=flake check::$m"
+          fi
+          exit "$rc"
       
       - name: Verify flake.lock freshness
         run: |

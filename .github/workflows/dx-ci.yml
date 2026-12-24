@@ -13,6 +13,9 @@ jobs:
   workspace-check:
     name: Workspace check
     runs-on: ubuntu-latest
+    env:
+      # apps/dx/build.rs refuses a cargo that does not come from Nix unless this is set.
+      DX_ALLOW_FOREIGN_CARGO: "1"
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
