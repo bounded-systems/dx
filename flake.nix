@@ -45,10 +45,6 @@
         config.allowUnfree = false;
       };
       
-      # Hard error if nixpkgs < 25.05 (prevents crane warnings from becoming build issues)
-      _ = if (nixpkgs.lib.versionAtLeast pkgsPure.lib.version "25.05") then null
-          else builtins.throw "nixpkgs ${pkgsPure.lib.version} < 25.05; upgrade required for crane compatibility";
-      
       # Note: Using nixpkgs-unstable to ensure crane compatibility until 25.05 is released
 
       # Use impure pkgs for existing logic (backward compatibility)
@@ -102,9 +98,6 @@
         NIX_BUILD_SHELL = "/bin/sh";
         DX_ENV_MODE = "pure";
       };
-
-      # Backward compatibility
-      quietEnv = quietEnvImpure;
 
       # Pure devShell packages (determinism-focused, platform-agnostic)
       pureBuildInputs = with pkgsPure; [
@@ -620,20 +613,19 @@
 
       # Packages (nix build)
       packages = {
-        dx = dx;               # Main dx CLI
-        dx-check = dx-check;   # dx-check binary
-        dx-provenance = dx-provenance; # dx-provenance binary
-        dx-installer = dx-installer; # Hermetic installer
-        dxctl = dxctl;         # Legacy compatibility
+        inherit
+          dx               # Main dx CLI
+          dx-check         # dx-check binary
+          dx-provenance    # dx-provenance binary
+          dx-installer     # Hermetic installer
+          dxctl            # Legacy compatibility
+          ;
         default = dx;          # New default is dx CLI
         rust-toolchain = rustToolchain;
-        cursor-agent = pkgs.cursor-agent;  # Cursor editor AI agent
+        inherit (pkgs) cursor-agent;  # Cursor editor AI agent
         
         # Essential development tools (pinned via flake.lock)
-        git = pkgs.git;
-        jq = pkgs.jq;
-        ripgrep = pkgs.ripgrep;
-        fd = pkgs.fd;
+        inherit (pkgs) git jq ripgrep fd;
       };
 
       # Apps (nix run)
@@ -700,14 +692,18 @@
           touch $out
         '';
         
-        # Rust linting with warning gates  
-        clippy = pkgs.runCommand "clippy" {
-          buildInputs = [ rustToolchain ];
-        } ''
-          cd ${workspaceSrc}
-          cargo clippy --workspace --all-targets -- -D warnings
-          touch $out
-        '';
+        # Rust linting with warning gates. Through crane, because the sandbox has no network:
+        # crane vendors the crates and reuses the dependencies built for the packages.
+        # --keep-going reports every crate's warnings in one run.
+        clippy = craneLib.cargoClippy {
+          pname = "dx-workspace";
+          version = "0.1.0";
+          src = workspaceSrc;
+          cargoArtifacts = workspaceDeps;
+          buildInputs = commonBuildInputs;
+          CARGO_BUILD_INCREMENTAL = "false";
+          cargoClippyExtraArgs = "--workspace --all-targets --keep-going -- -D warnings";
+        };
         
         # Nix dead code detection
         deadnix = pkgs.runCommand "deadnix" { 
@@ -822,9 +818,11 @@
           modules = [
             ./modules/dx/home.nix
             {
-              home.username = "bobby";
-              home.homeDirectory = "/Users/bobby";
-              home.stateVersion = "24.05";
+              home = {
+                username = "bobby";
+                homeDirectory = "/Users/bobby";
+                stateVersion = "24.05";
+              };
             }
           ];
         };
@@ -843,9 +841,11 @@
           modules = [
             ./modules/dx/home.nix
             {
-              home.username = "bobby";
-              home.homeDirectory = "/Users/bobby";
-              home.stateVersion = "24.05";
+              home = {
+                username = "bobby";
+                homeDirectory = "/Users/bobby";
+                stateVersion = "24.05";
+              };
             }
           ];
         };

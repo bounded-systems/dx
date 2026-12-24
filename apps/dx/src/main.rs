@@ -298,7 +298,7 @@ impl CheckCmd {
                 DoctorCommands::ShellRouting(r) => r.exec(),
                 DoctorCommands::PodRouting(r) => r.exec(),
             },
-            CheckScope::SelfCheck { json: _ } => self_check_command(),
+            CheckScope::SelfCheck { json } => self_check_command(json),
             CheckScope::Router { json, explain } => {
                 if let Some(tool) = explain {
                     router::RouterManager::handle_explain(&tool)
@@ -335,7 +335,7 @@ impl CheckCmd {
                 DoctorCommands::ShellRouting(r) => r.exec().map(|_| DxExit::Ok),
                 DoctorCommands::PodRouting(r) => r.exec().map(|_| DxExit::Ok),
             },
-            CheckScope::SelfCheck { json: _ } => self_check_command().map(|_| DxExit::Ok),
+            CheckScope::SelfCheck { json } => self_check_command(json).map(|_| DxExit::Ok),
             CheckScope::Router { json, explain } => {
                 if let Some(tool) = explain {
                     router::RouterManager::handle_explain(&tool).map(|_| DxExit::Ok)
@@ -872,8 +872,21 @@ fn is_running_as_root() -> bool {
     false // Not applicable on non-Unix systems
 }
 
-fn self_check_command() -> Result<()> {
+/// Run the self-check. With `json`, stdout is one JSON object and nothing else.
+fn self_check_command(json: bool) -> Result<()> {
+    use output::Level;
     use std::process::Command;
+
+    let mut lines: Vec<(Level, String)> = Vec::new();
+    let mut report = |level: Level, message: String| {
+        if !json {
+            match level {
+                Level::Warn => println!("warn - {}", message),
+                _ => println!("ok - {}", message),
+            }
+        }
+        lines.push((level, message));
+    };
 
     // 1) dx binary is reachable
     let dx_path = env::current_exe().map_err(|_| {
@@ -882,7 +895,7 @@ fn self_check_command() -> Result<()> {
             "Cannot determine dx binary path",
         )
     })?;
-    println!("ok - dx binary at {}", dx_path.display());
+    report(Level::Ok, format!("dx binary at {}", dx_path.display()));
 
     // 2) XDG directories are accessible
     let dx_paths = xdg_paths::DxPaths::new().map_err(|_| {
@@ -891,9 +904,12 @@ fn self_check_command() -> Result<()> {
             "Failed to initialize XDG paths",
         )
     })?;
-    println!("ok - XDG config {}", dx_paths.config_root.display());
-    println!("ok - XDG cache {}", dx_paths.cache_root.display());
-    println!("ok - XDG state {}", dx_paths.state_root.display());
+    let config_root = dx_paths.config_root.display();
+    let cache_root = dx_paths.cache_root.display();
+    let state_root = dx_paths.state_root.display();
+    report(Level::Ok, format!("XDG config {}", config_root));
+    report(Level::Ok, format!("XDG cache {}", cache_root));
+    report(Level::Ok, format!("XDG state {}", state_root));
 
     // 3) Help command works
     let status = Command::new(&dx_path)
@@ -909,23 +925,47 @@ fn self_check_command() -> Result<()> {
             "dx --help failed",
         ));
     }
-    println!("ok - help command functional");
+    report(Level::Ok, "help command functional".to_string());
 
     // 4) Environment detection
-    let in_devshell = envctl::detect_devshell();
-    println!(
-        "ok - devshell detection: {}",
-        if in_devshell { "inside" } else { "outside" }
-    );
+    let devshell = if envctl::detect_devshell() {
+        "inside"
+    } else {
+        "outside"
+    };
+    report(Level::Ok, format!("devshell detection: {}", devshell));
 
     // 5) Root check
     if is_running_as_root() {
-        println!("warn - running as root (not recommended)");
+        let message = "running as root (not recommended)";
+        report(Level::Warn, message.to_string());
     } else {
-        println!("ok - not running as root");
+        report(Level::Ok, "not running as root".to_string());
     }
 
-    println!("ok - self-check complete");
+    report(Level::Ok, "self-check complete".to_string());
+
+    if json {
+        let mut summary = output::Summary::new();
+        let entries: Vec<output::Line> = lines
+            .iter()
+            .map(|(level, message)| output::Line {
+                level: *level,
+                source: "self",
+                message,
+            })
+            .collect();
+        for line in &entries {
+            summary.add_line(line);
+        }
+        output::print_json(&output::CheckReport {
+            scope: "self",
+            audit: "self-check",
+            entries,
+            summary,
+            rule_id: "DX-SELF-CHECK",
+        })?;
+    }
     Ok(())
 }
 

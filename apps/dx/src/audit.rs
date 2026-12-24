@@ -473,11 +473,8 @@ mod tests {
             re.captures(line1).unwrap().get(1).unwrap().as_str(),
             "/etc/bashrc"
         );
-        assert_eq!(
-            clean_file_path(re.captures(line2).unwrap().get(1).unwrap().as_str())
-                .ends_with("/.bashrc"),
-            true
-        );
+        let path = clean_file_path(re.captures(line2).unwrap().get(1).unwrap().as_str());
+        assert!(path.ends_with("/.bashrc"));
     }
 
     #[test]
