@@ -286,7 +286,7 @@ pub fn detect_shell() -> String {
     env::var("SHELL")
         .unwrap_or_default()
         .split('/')
-        .last()
+        .next_back()
         .unwrap_or("zsh")
         .to_string()
 }

@@ -118,7 +118,7 @@ impl ExtensionDir {
     }
 }
 
-/// Path utility functions
+// Path utility functions
 
 /// Expand tilde (~) to home directory
 pub fn expand_tilde(path: &str) -> String {

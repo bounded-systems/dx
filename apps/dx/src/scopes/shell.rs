@@ -15,7 +15,6 @@ use std::io::IsTerminal;
 /// while already in a devshell. This avoids accidentally deep nesting of shells.
 /// Set DX_DISABLE_AUTOSWITCH=1 to prevent auto-switching and get a warning instead.
 /// Set DX_ALLOW_NESTED=1 to explicitly allow shell nesting.
-
 #[derive(Args, Debug)]
 pub struct Check {
     /// Output in JSON format

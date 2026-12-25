@@ -29,7 +29,6 @@ fn detect_autoswitch_disabled() -> bool {
 
 /// Pod scope: containerized development shell management
 /// Covers flake-based DevPods, Docker/Podman containers, and DevContainer integration
-
 #[derive(Args, Debug)]
 pub struct Run {
     /// devShell attribute to enter
