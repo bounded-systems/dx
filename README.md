@@ -70,7 +70,7 @@ dx build web        # Docker buildx bake
 ### Core Development Toolchain
 - **Git 2.44+** with comprehensive aliases and delta pager
 - **Node.js 22** + pnpm for JavaScript/TypeScript projects
-- **Rust 1.86+** via rustup with cargo-nextest, cargo-edit, sccache
+- **Rust 1.82.0** via rustup with cargo-nextest, cargo-edit, sccache
 - **Ruby 3.3** for Rails workflows
 - **Docker CLI + Colima** (deterministic Docker Desktop alternative)
 - **Essential CLI Tools**: jq, ripgrep, fd, fzf, bat, eza, tree, htop, curl, wget, gh
@@ -229,13 +229,6 @@ dx help
 dx env:report
 ```
 
-### Comprehensive Validation
-```bash
-# Run complete validation suite
-./dx-validate.sh    # Comprehensive dx CLI functionality test
-./dx-test.sh        # Bootstrap and core system tests
-```
-
 ### Manual Verification
 ```bash
 # Check dx is in PATH and working
@@ -254,7 +247,6 @@ echo $PATH | grep dx
 ### Tool Not Found
 ```bash
 dx env:report  # Check what's installed where
-./dx-validate.sh  # Run comprehensive validation
 ```
 
 ### Home Manager Issues
@@ -268,8 +260,6 @@ nix run github:nix-community/home-manager/release-24.05 -- switch --flake .#bobb
 ```bash
 # Check PATH priority
 echo $PATH | tr ':' '\n' | nl
-# Validate dx PATH integration
-./dx-validate.sh
 ```
 
 ## 🎯 Design Principles
