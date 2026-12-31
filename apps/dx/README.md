@@ -22,8 +22,8 @@ The last three lines count as set with any value, even `0`. The order is: the `-
 then off when output is not a terminal, then force, disable, `DX_WARPIFY=1` and detection.
 
 ### Shell & Pod Behavior
-`dx run shell` replaces the current shell when `IN_NIX_SHELL` is set. In another kind of devshell an
-interactive `dx run shell` prints a hint and stops. With the DevPod backend, an interactive
+An interactive `dx run shell` replaces the current shell when `IN_NIX_SHELL` is set. In another kind
+of devshell it prints a hint and stops. Given a command, it runs the command and replaces nothing. With the DevPod backend, an interactive
 `dx run pod` inside a pod switches to the new one.
 This avoids accidentally deep nesting of environments.
 
