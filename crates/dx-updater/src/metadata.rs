@@ -203,7 +203,6 @@ pub fn save_metadata(metadata: &DxInstallMeta, metadata_path: &Path) -> Result<(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::TempDir;
 
     #[test]
     fn test_update_status_exit_codes() {

@@ -287,7 +287,6 @@ pub fn print_index_summary(index: &CommandIndex, quiet: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tempfile::TempDir;
 
     #[test]
     fn test_index_generator_creation() -> Result<()> {

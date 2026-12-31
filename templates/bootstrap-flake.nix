@@ -18,7 +18,7 @@
       });
     in
     {
-      devShells = forAllSystems ({ pkgs, system }: {
+      devShells = forAllSystems ({ pkgs, ... }: {
         default = pkgs.mkShell {
           name = "dx-bootstrap";
           
@@ -72,7 +72,7 @@
       });
       
       # Make the bootstrap flake self-contained
-      packages = forAllSystems ({ pkgs, system }: {
+      packages = forAllSystems ({ pkgs, ... }: {
         default = pkgs.writeShellScriptBin "dx-bootstrap-setup" ''
           set -euo pipefail
           
