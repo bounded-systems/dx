@@ -226,6 +226,30 @@ fn a_build_inside_a_build_leaves_the_outer_stash_alone() {
 }
 
 #[test]
+fn a_build_finds_its_own_stash_when_another_worktree_stashes_at_the_same_moment() {
+    let repo = Repo::with_unsaved_work();
+    repo.git(&["worktree", "add", "--quiet", "--detach", "../other"]);
+    repo.program("just", "exit 0");
+    // Right after dx stashes, a second dx does so in the other worktree. The list is shared.
+    repo.program(
+        "git",
+        "PATH=${PATH#*:}\n\
+         git \"$@\"\n\
+         if [ \"$1 $2 $3\" = \"stash push -u\" ]; then\n\
+         cd ../other\n\
+         echo other > tracked.txt\n\
+         git stash push --quiet -m \"dx-auto-stash-build-$(date +%s)\"\n\
+         fi",
+    );
+
+    let output = repo.dx(&["build", "dx", "--wip"], &[]);
+
+    assert!(output.status.success(), "{output:?}");
+    repo.assert_work_is_there(&output);
+    assert_eq!(repo.git(&["stash", "list"]).lines().count(), 2);
+}
+
+#[test]
 fn a_strict_build_refuses_unsaved_work_and_builds_nothing() {
     let repo = Repo::with_unsaved_work();
     repo.program("just", "touch ../built");
