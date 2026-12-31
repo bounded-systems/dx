@@ -32,6 +32,12 @@ jobs:
       # One thread: tests change environment variables and the current folder.
       - name: Test the dx program
         shell: bash # with pipefail, so tee does not hide a red test
+        env:
+          # Tests create dx's folders. In the runner's default places that failed
+          # with "Permission denied", so give them fresh ones.
+          XDG_CONFIG_HOME: ${{ runner.temp }}/xdg/config
+          XDG_CACHE_HOME: ${{ runner.temp }}/xdg/cache
+          XDG_STATE_HOME: ${{ runner.temp }}/xdg/state
         run: cargo test --locked -p dx --bin dx -- --test-threads=1 2>&1 | tee "$RUNNER_TEMP/dx-tests.log"
 
       # Runs even if the step above is red, so one run shows every failure.
