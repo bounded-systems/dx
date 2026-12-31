@@ -93,12 +93,12 @@ if [ -n "${{DX_SHIM_TOOL:-}}" ]; then
   echo "dx: recursion detected in shim for {tool}" >&2
   exit 127
 fi
-if [ ! -x "${{HOME}}/.config/dx/bin/dx" ]; then
-  echo "dx: missing ~/.config/dx/bin/dx — run dx env init" >&2
+if [ ! -x "${{HOME}}/.dx/bin/dx" ]; then
+  echo "dx: missing ~/.dx/bin/dx — run dx env init" >&2
   exit 127
 fi
 export DX_SHIM_TOOL="{tool}"
-exec "${{HOME}}/.config/dx/bin/dx" run "{tool}" "$@"
+exec "${{HOME}}/.dx/bin/dx" run tool -- "{tool}" "$@"
 "#
     )
 }
@@ -340,8 +340,82 @@ pub fn run_command(tool: &str, args: &[String]) -> Result<()> {
     }
 }
 
+/// Whether the shim of this tool started dx
+pub fn called_by_shim(tool: &str) -> bool {
+    std::env::var("DX_SHIM_TOOL").is_ok_and(|name| name == tool)
+}
+
+/// Run the tool a shim stands in for: from the command index, or else the first one on `PATH`.
+/// Shims themselves are passed over, so a shim cannot end up calling itself.
+pub fn run_shimmed(tool: &str, args: &[String]) -> Result<()> {
+    let shims = DxPaths::new()?.config_home().join("bin");
+    let shims = shims.canonicalize().unwrap_or(shims);
+    let is_shim_dir = |dir: &Path| dir.canonicalize().is_ok_and(|dir| dir == shims);
+
+    // Without a usable index the tool on PATH still works.
+    let indexed = host_path(tool)
+        .ok()
+        .flatten()
+        .filter(|path| !path.parent().is_some_and(is_shim_dir));
+    let found = indexed.or_else(|| {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let dirs: Vec<PathBuf> = std::env::split_paths(&path)
+            .filter(|dir| !is_shim_dir(dir))
+            .collect();
+        which_in(&dirs, tool)
+    });
+
+    match found {
+        Some(path) => exec_tool(&path, args),
+        None => Err(DxError::new(
+            DxErrorCode::DXE1001,
+            format!("'{}' was not found on PATH, apart from dx's shim", tool),
+        )),
+    }
+}
+
 /// Fast router-backed execution (new path)
 fn try_router_execution(tool: &str, args: &[String]) -> Result<()> {
+    // For now, execute all routes via host path directly
+    // TODO: Add CommandRouter integration for NixPreferred category
+    match host_path(tool)? {
+        Some(path) => exec_tool(&path, args),
+        None => Err(DxError::new(
+            DxErrorCode::DXE1001,
+            format!(
+                "Tool '{}' not found in routing index. Run 'dx router index refresh'",
+                tool
+            ),
+        )),
+    }
+}
+
+/// Replace dx with the tool. The mark against recursion ends here: the tool may use other shims.
+fn exec_tool(path: &Path, args: &[String]) -> Result<()> {
+    let mut command = Command::new(path);
+    command.args(args).env_remove("DX_SHIM_TOOL");
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        let err = command.exec(); // Replace current process
+        Err(DxError::new(
+            DxErrorCode::DXE1001,
+            format!("exec failed: {}", err),
+        ))
+    }
+
+    #[cfg(not(unix))]
+    {
+        let status = command.status().map_err(|e| {
+            DxError::new(DxErrorCode::DXE1001, format!("Failed to execute: {}", e))
+        })?;
+        std::process::exit(status.code().unwrap_or(1));
+    }
+}
+
+/// Where the command index has the tool
+fn host_path(tool: &str) -> Result<Option<PathBuf>> {
     use routing::host_index::HostIndexResolver;
 
     // Load host index resolver
@@ -357,39 +431,7 @@ fn try_router_execution(tool: &str, args: &[String]) -> Result<()> {
         format!("{}-{}", triple.architecture, triple.operating_system)
     };
     match resolver.resolve(tool, &platform) {
-        Ok(Some(route)) => {
-            // For now, execute all routes via host path directly
-            // TODO: Add CommandRouter integration for NixPreferred category
-            #[cfg(unix)]
-            {
-                use std::os::unix::process::CommandExt;
-                let err = std::process::Command::new(&route.abs_path)
-                    .args(args)
-                    .exec(); // Replace current process
-                Err(DxError::new(
-                    DxErrorCode::DXE1001,
-                    format!("exec failed: {}", err),
-                ))
-            }
-
-            #[cfg(not(unix))]
-            {
-                let status = std::process::Command::new(&route.abs_path)
-                    .args(args)
-                    .status()
-                    .map_err(|e| {
-                        DxError::new(DxErrorCode::DXE1001, format!("Failed to execute: {}", e))
-                    })?;
-                std::process::exit(status.code().unwrap_or(1));
-            }
-        }
-        Ok(None) => Err(DxError::new(
-            DxErrorCode::DXE1001,
-            format!(
-                "Tool '{}' not found in routing index. Run 'dx router index refresh'",
-                tool
-            ),
-        )),
+        Ok(route) => Ok(route.map(|route| PathBuf::from(route.abs_path))),
         Err(e) => Err(DxError::new(
             DxErrorCode::DXE1001,
             format!("Router resolution failed: {}", e),

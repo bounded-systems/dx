@@ -4,7 +4,8 @@ use std::env;
 
 /// Returns Some(exit_code) if version argument handled and program should exit, else None
 pub fn handle_version_args(args: &[String]) -> Option<i32> {
-    let mut iter = args.iter();
+    // Words after "--" are for the program that dx runs, not for dx.
+    let mut iter = args.iter().take_while(|arg| *arg != "--");
 
     while let Some(arg) = iter.next() {
         if arg == "--version" {
