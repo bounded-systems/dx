@@ -27,6 +27,8 @@ This installs the `dx` binary and nothing else.
 
 `dx <command> --help` lists the options.
 
+`dx run shell` stashes uncommitted and untracked changes first. `git stash pop` brings them back.
+
 ## Optional environment scripts
 
 The repository also has scripts that change your shell setup. They are not needed for `dx`. `setup.sh` replaces `ZDOTDIR` and narrows `PATH`, so read [SETUP-GUIDE.md](SETUP-GUIDE.md) before you run any of them.
