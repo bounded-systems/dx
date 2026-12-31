@@ -1,6 +1,6 @@
 name: dx tests
 
-# Runs dx's own tests: 35 of its 42 test files. Not run here, and why:
+# Runs dx's own tests: 36 of its 43 test files. Not run here, and why:
 #   apps/dx/src/builders/pod.rs, process.rs, scopes/self.rs
 #     no module names them, so they are never compiled
 #   apps/dx/tests/config.rs, integration.rs, shell_tests.rs
@@ -45,6 +45,11 @@ jobs:
         if: ${{ !cancelled() }}
         shell: bash
         run: cargo test --locked --no-fail-fast -p cache -p config -p dx-updater -p routing --lib -- --test-threads=1 2>&1 | tee "$RUNNER_TEMP/library-tests.log"
+
+      - name: Test the installer
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: cargo test --locked --no-fail-fast -p dx-installer 2>&1 | tee "$RUNNER_TEMP/installer-tests.log"
 
       # Puts compile errors and failed tests on the check itself, one annotation per log.
       - name: Name the failures
