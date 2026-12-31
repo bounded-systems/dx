@@ -7,7 +7,7 @@ use std::process::Command;
 use std::{fs, path::Path};
 
 const ALREADY_IN_POD: &str =
-    "[dx] Already in pod. Use 'dx run pod --switch' or set DX_ALLOW_NESTED=1.";
+    "[dx] Already in pod. Set DX_ALLOW_NESTED=1 to start another one inside it.";
 
 // Pod environment detection helpers
 fn detect_active_pod() -> bool {
