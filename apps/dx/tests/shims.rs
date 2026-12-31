@@ -207,3 +207,53 @@ fn a_shim_never_runs_itself_from_the_index() {
     let printed = String::from_utf8_lossy(&output.stdout);
     assert!(printed.starts_with("git version "), "{output:?}");
 }
+
+#[test]
+fn a_shim_runs_a_tool_in_the_current_folder_however_the_path_names_it() {
+    let home = Home::with(&["--shims"]);
+    home.program("just", "echo the just of this folder");
+    fs::rename(
+        home.dir.path().join("programs/just"),
+        home.dir.path().join("just"),
+    )
+    .unwrap();
+    let shims = home.dir.path().join(".config/dx/bin");
+    let shims = shims.display();
+
+    // An empty entry means the current folder.
+    for path in [
+        format!("{shims}::/usr/bin:/bin"),
+        format!("{shims}:/usr/bin:/bin:"),
+        format!("{shims}:.:/usr/bin:/bin"),
+    ] {
+        let output = home
+            .command(&[], "just", &[])
+            .env("PATH", &path)
+            .output()
+            .unwrap();
+
+        let printed = String::from_utf8_lossy(&output.stdout);
+        assert_eq!(printed, "the just of this folder\n", "{path}: {output:?}");
+    }
+}
+
+#[test]
+fn a_shim_never_runs_itself_from_its_own_folder() {
+    let home = Home::with(&["--shims"]);
+    home.program("just", "echo the real just");
+    let shims = home.dir.path().join(".config/dx/bin");
+    let programs = home.dir.path().join("programs");
+
+    for entry in ["", ".", "../bin"] {
+        let path = format!("{entry}:{}:/usr/bin:/bin", programs.display());
+        let output = home
+            .command(&[], "just", &[])
+            .current_dir(&shims)
+            .env("PATH", &path)
+            .output()
+            .unwrap();
+
+        let printed = String::from_utf8_lossy(&output.stdout);
+        assert_eq!(printed, "the real just\n", "{path}: {output:?}");
+    }
+}
