@@ -420,17 +420,9 @@ impl NixUtil {
             cmd = cmd.accept_flake_config();
         }
 
-        // Forward terminal and Warp-related environment variables for auto-warpify
-        cmd.args([
-            "--keep",
-            "TERM_PROGRAM",
-            "--keep",
-            "WARP_SESSION_ID",
-            "--keep",
-            "WARP_IS_LOCAL_SHELL_SESSION",
-            "--keep",
-            "TERM_PROGRAM_VERSION",
-        ])
+        // The terminal and Warp variables need no option: without --ignore-environment Nix
+        // passes them all on.
+        cmd
     }
 
     /// Enter a development shell interactively
