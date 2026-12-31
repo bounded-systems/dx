@@ -806,6 +806,37 @@ mod tests {
     }
 
     #[test]
+    fn a_command_runs_inside_a_nix_shell_instead_of_a_new_shell() {
+        #[derive(clap::Parser)]
+        struct Line {
+            #[command(flatten)]
+            run: Run,
+        }
+        for options in [vec!["shell"], vec!["shell", "--switch"]] {
+            let mut test_env = crate::scopes::test_env::TestEnv::new(&[
+                ("IN_NIX_SHELL", Some("impure")),
+                ("DX_ALLOW_NESTED", None),
+                ("DX_DISABLE_AUTOSWITCH", None),
+                ("DX_FORCE_WARPIFY", None),
+                ("DX_DISABLE_WARPIFY_AUTO", Some("1")),
+                ("NIX_SYSTEM", Some("x86_64-linux")),
+                // A switch looks for Nix here. Finding none, it fails instead of replacing
+                // the test process.
+                ("PATH", Some("/nonexistent")),
+            ]);
+            let nix = test_env.fake_program("nix");
+            test_env.set("DX_NIX_PATH", nix.to_str());
+
+            let words = [options, vec!["--", "echo", "hello"]].concat();
+            let line = <Line as clap::Parser>::parse_from(words);
+            line.run.exec().unwrap();
+
+            let calls = test_env.calls("nix");
+            assert!(calls.contains("-c echo hello"), "{calls}");
+        }
+    }
+
+    #[test]
     fn allowing_nesting_does_not_turn_the_warp_hook_on() {
         let mut test_env = crate::scopes::test_env::TestEnv::new(&[
             ("DX_ALLOW_NESTED", Some("1")),
