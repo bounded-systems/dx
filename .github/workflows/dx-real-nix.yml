@@ -37,6 +37,14 @@ jobs:
         shell: bash # with pipefail, so tee does not hide a red test
         run: cargo test --locked -p dx --test real_nix -- --ignored --nocapture 2>&1 | tee "$RUNNER_TEMP/real-nix.log"
 
+      # One line for each way that opened a shell and kept the work; red if there is none.
+      - name: Name what was started
+        shell: bash
+        run: |
+          text=$(grep ': Ok(())$' "$RUNNER_TEMP/real-nix.log")
+          text=${text//$'\n'/'%0A'}
+          echo "::notice title=Shells that opened and kept the work::$text"
+
       # Puts what went wrong on the check itself.
       - name: Name the failures
         if: ${{ failure() }}
