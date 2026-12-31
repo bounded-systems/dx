@@ -3,7 +3,6 @@ use clap::Args;
 
 /// Container scope: containerized environment management
 /// Covers Docker images, OCI archives, SBOM validation, deterministic builds
-
 #[derive(Args, Debug)]
 pub struct Check {
     /// Output in JSON format

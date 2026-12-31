@@ -15,7 +15,6 @@ use std::io::IsTerminal;
 /// while already in a devshell. This avoids accidentally deep nesting of shells.
 /// Set DX_DISABLE_AUTOSWITCH=1 to prevent auto-switching and get a warning instead.
 /// Set DX_ALLOW_NESTED=1 to explicitly allow shell nesting.
-
 #[derive(Args, Debug)]
 pub struct Check {
     /// Output in JSON format
@@ -775,8 +774,8 @@ fn resolve_warpify_with_env(
     if explicit_flag {
         return true;
     }
-    warpify_override(force, disable_auto)
-        .unwrap_or(matches!(term_program, Some("WarpTerminal")))
+    let in_warp = matches!(term_program, Some("WarpTerminal"));
+    warpify_override(force, disable_auto).unwrap_or(in_warp)
 }
 
 #[cfg(test)]

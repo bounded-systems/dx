@@ -1,5 +1,5 @@
 # Nix configuration for trusted users and permissions
-{ config, lib, pkgs, ... }:
+_:
 
 {
   nix = {
