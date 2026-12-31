@@ -240,7 +240,7 @@ mod tests {
         // Should only have /bin and ~/.dx/bin in ultra-strict mode
         assert_eq!(guard.allowed_paths.len(), 2);
         assert!(guard.is_path_allowed("/bin"));
-        assert!(guard.is_path_allowed(&DxPaths::new().unwrap().bin_root()));
+        assert!(guard.is_path_allowed(DxPaths::new().unwrap().bin_root()));
     }
 
     #[test]

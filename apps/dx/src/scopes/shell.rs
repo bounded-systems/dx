@@ -260,7 +260,7 @@ impl Run {
             .unwrap_or(false)
         {
             eprintln!("[dx:debug] Nested shells explicitly allowed via DX_ALLOW_NESTED=1");
-            return self.exec_shell(&attr, interactive, true);
+            return self.exec_shell(&attr, interactive, resolve_warpify(self.warpify));
         }
 
         // Handle shell switching logic
@@ -595,6 +595,17 @@ fn warpify_forced() -> bool {
     std::env::var_os("DX_FORCE_WARPIFY").is_some()
 }
 
+/// Decide warpify from the force and auto-disable flags; force wins when both are set
+fn warpify_override(force: bool, disable_auto: bool) -> Option<bool> {
+    if force {
+        Some(true)
+    } else if disable_auto {
+        Some(false)
+    } else {
+        None
+    }
+}
+
 /// Check if we're currently in a devshell
 fn in_devshell() -> bool {
     crate::envctl::detect_devshell()
@@ -646,12 +657,17 @@ fn resolve_warpify(explicit_flag: bool) -> bool {
         return false;
     }
 
-    // 3. Check for auto-disable flags
-    if warpify_auto_disabled() {
+    // 3. Check for force and auto-disable flags
+    if let Some(apply) = warpify_override(warpify_forced(), warpify_auto_disabled()) {
         if debug {
-            eprintln!("[DEBUG] resolve_warpify: false (auto disabled)");
+            let reason = if apply {
+                "DX_FORCE_WARPIFY"
+            } else {
+                "auto disabled"
+            };
+            eprintln!("[DEBUG] resolve_warpify: {apply} ({reason})");
         }
-        return false;
+        return apply;
     }
 
     // 4. Check for internal override
@@ -662,15 +678,7 @@ fn resolve_warpify(explicit_flag: bool) -> bool {
         return true;
     }
 
-    // 5. Check for force flag
-    if warpify_forced() {
-        if debug {
-            eprintln!("[DEBUG] resolve_warpify: true (DX_FORCE_WARPIFY)");
-        }
-        return true;
-    }
-
-    // 6. Primary detection: TERM_PROGRAM=WarpTerminal
+    // 5. Primary detection: TERM_PROGRAM=WarpTerminal
     if is_warp_terminal() {
         if debug {
             eprintln!("[DEBUG] resolve_warpify: true (TERM_PROGRAM=WarpTerminal)");
@@ -678,7 +686,7 @@ fn resolve_warpify(explicit_flag: bool) -> bool {
         return true;
     }
 
-    // 7. Fallback: WARP_SESSION_ID exists
+    // 6. Fallback: WARP_SESSION_ID exists
     if std::env::var_os("WARP_SESSION_ID").is_some() {
         if debug {
             eprintln!("[DEBUG] resolve_warpify: true (WARP_SESSION_ID present)");
@@ -686,7 +694,7 @@ fn resolve_warpify(explicit_flag: bool) -> bool {
         return true;
     }
 
-    // 8. No warpify conditions met
+    // 7. No warpify conditions met
     if debug {
         eprintln!("[DEBUG] resolve_warpify: false (no conditions met)");
     }
@@ -704,13 +712,8 @@ fn resolve_warpify_with_env(
     if explicit_flag {
         return true;
     }
-    if disable_auto {
-        return false;
-    }
-    if force {
-        return true;
-    }
-    matches!(term_program, Some("WarpTerminal"))
+    warpify_override(force, disable_auto)
+        .unwrap_or(matches!(term_program, Some("WarpTerminal")))
 }
 
 #[cfg(test)]
@@ -799,6 +802,33 @@ mod tests {
         // Verify platform helpers are consistent with the main function
         let snippet = warpify_wrapper_snippet();
         assert!(snippet.contains(platform));
+    }
+
+    #[test]
+    fn allowing_nesting_does_not_turn_the_warp_hook_on() {
+        let mut test_env = crate::scopes::test_env::TestEnv::new(&[
+            ("DX_ALLOW_NESTED", Some("1")),
+            ("DX_FORCE_WARPIFY", None),
+            ("DX_DISABLE_WARPIFY_AUTO", Some("1")),
+            ("NIX_SYSTEM", Some("x86_64-linux")),
+        ]);
+        let nix = test_env.fake_program("nix");
+        test_env.set("DX_NIX_PATH", nix.to_str());
+
+        let run = Run {
+            attr: ".#pure".to_string(),
+            pure: true,
+            impure: false,
+            profile: None,
+            switch: false,
+            warpify: false,
+            args: vec!["echo".to_string(), "hello".to_string()],
+        };
+        run.exec().unwrap();
+
+        let calls = test_env.calls("nix");
+        assert!(calls.contains("-c echo hello"), "{calls}");
+        assert!(!calls.contains("DX_WARPIFY"), "{calls}");
     }
 
     #[test]

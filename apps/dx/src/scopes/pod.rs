@@ -469,14 +469,10 @@ impl Run {
 
         eprintln!("🚀 Using DevPod backend");
 
-        // Early exit if nesting is explicitly allowed
+        // Nesting skips the switching logic and starts the workspace below
         if detect_nested_allowed() {
             eprintln!("[dx:debug] Nested pods explicitly allowed via DX_ALLOW_NESTED=1");
-            return self.run_devpod_backend(attr);
-        }
-
-        // Handle pod switching logic
-        if detect_active_pod() {
+        } else if detect_active_pod() {
             let interactive = self.args.is_empty();
             let pod_switch = !detect_autoswitch_disabled();
 
@@ -825,6 +821,36 @@ mod tests {
         let system = "x86_64-linux";
         let resolved = run.resolve_flake_attr(system);
         assert_eq!(resolved, ".#devShells.x86_64-linux.development");
+    }
+
+    #[test]
+    fn devpod_starts_inside_a_pod_when_nesting_is_allowed() {
+        let mut test_env = crate::scopes::test_env::TestEnv::new(&[
+            ("DX_ALLOW_NESTED", Some("1")),
+            ("DX_POD_ACTIVE", Some("1")),
+            // Without this a wrong turn would replace the test process with DevPod
+            ("DX_DISABLE_AUTOSWITCH", Some("1")),
+        ]);
+        test_env.fake_program("devpod");
+        test_env.fake_program("docker");
+        test_env.use_fakes_on_path();
+
+        let run = Run {
+            attr: ".#pure".to_string(),
+            pure: true,
+            impure: false,
+            profile: None,
+            backend: "devpod".to_string(),
+            image: None,
+            wip: false,
+            strict: false,
+            warpify: false,
+            args: vec![],
+        };
+        run.run_devpod_backend(".#pure").unwrap();
+
+        let calls = test_env.calls("devpod");
+        assert!(calls.contains("up . --provider docker"), "{calls}");
     }
 
     #[test]

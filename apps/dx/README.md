@@ -11,21 +11,31 @@ A CLI tool for deterministic development environments across host, shell, contai
 - `DX_DISABLE_AUTOSWITCH=1` - Disable automatic shell switching (user opt-out)
 
 ### Warp Integration  
-- `TERM_PROGRAM=WarpTerminal` - Auto-detected Warp terminal
-- `DX_WARPIFY=1` - Enable Warp integration
-- `DX_WARPIFY_FORMAT=DCS` - Use DCS control sequence format
-- `DX_DISABLE_WARPIFY_AUTO=1` - Disable automatic Warp detection
-- `DX_FORCE_WARPIFY=1` - Force Warp integration regardless of terminal
-- `DX_WARPIFY_DEBUG=1` - Enable debug logging for Warp integration
+- `TERM_PROGRAM=WarpTerminal`, or `WARP_SESSION_ID` set - Auto-detected Warp terminal
+- `DX_WARPIFY=1` - Enable Warp integration (dx also sets it inside the shell)
+- `DX_WARPIFY_FORMAT=DCS` - Set by dx inside the shell; dx does not read it
+- `DX_DISABLE_WARPIFY_AUTO` or `DX_NO_WARPIFY` - Disable automatic Warp detection and `DX_WARPIFY`
+- `DX_FORCE_WARPIFY` - Force Warp integration regardless of terminal; wins over the disable variables
+- `DX_WARPIFY_DEBUG` - Enable debug logging for Warp integration
+
+The last three lines count as set with any value, even `0`. The order is: the `--warpify` flag,
+then off when output is not a terminal, then force, disable, `DX_WARPIFY=1` and detection.
 
 ### Shell & Pod Behavior
-The default behavior is to auto-switch when entering an interactive shell/pod while already in a devshell/pod. 
+`dx run shell` replaces the current shell when `IN_NIX_SHELL` is set. In another kind of devshell an
+interactive `dx run shell` prints a hint and stops. With the DevPod backend, an interactive
+`dx run pod` inside a pod switches to the new one.
 This avoids accidentally deep nesting of environments.
+
+`dx run shell` stashes uncommitted and untracked changes before it enters the shell or runs the
+command, as the [contract](../../docs/DX_CONTRACT_INVARIANT.md) asks. The stash is named
+`dx-auto-stash-<time>`; `git stash pop` brings the changes back. There is no flag to turn this off,
+so commit first if the command needs your changes. `dx run pod` stashes only with `--wip`.
 
 To control this behavior:
 - Set `DX_DISABLE_AUTOSWITCH=1` to prevent auto-switching and get a warning instead
 - Set `DX_ALLOW_NESTED=1` to explicitly allow nesting
-- Use `dx run shell/pod --switch` to explicitly request switching
+- Use `dx run shell --switch` to explicitly request switching (`dx run pod` has no such flag)
 
 ## Usage
 
@@ -44,37 +54,21 @@ dx run shell --switch
 dx run shell -- cargo test
 
 # Enter development pod with DevPod backend
-dx run pod --pure
-
-# Switch to new pod (replace current)
-dx run pod --switch
+dx run pod --pure --backend devpod
 
 # Run command in pod
 dx run pod -- cargo test
 
 # Preview shell/pod routing
-dx doctor shell-routing [--verbose]
-dx doctor pod-routing [--verbose]
-
-# Build dx from source and update symlinks
-dx self build [--release] [--verbose]
+dx check doctor shell-routing [--verbose]
+dx check doctor pod-routing [--verbose]
 ```
 
 ## Development Container Support
 
-The pod scope supports both Docker/Podman containers and DevPod workspaces. For DevPod support:
+The pod scope supports both Docker/Podman containers and DevPod workspaces. For DevPod, install
+DevPod and Docker yourself; `dx run pod` then writes `.devcontainer/devcontainer.json` if it is missing.
 
-1. Install DevPod: 
-```bash
-ds run tool devpod
-```
-
-2. Generate devcontainer config:
-```bash
-dx-pod-build
-```
-
-3. Use pod commands:
 ```bash
 dx run pod              # interactive
 dx run pod -- <cmd>    # run command

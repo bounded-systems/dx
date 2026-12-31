@@ -37,12 +37,11 @@ jobs:
       
       - name: Validate flake.nix
         run: |
-          rc=0; nix flake check --keep-going > check.txt 2>&1 || rc=$?
+          rc=0; nix flake check --keep-going --log-lines 500 > check.txt 2>&1 || rc=$?
           cat check.txt
           note() { local m=$2; m=${m//'%'/%25}; m=${m//$'\n'/%0A}; echo "::$3 title=$1::$m"; }
           if [ "$rc" -ne 0 ]; then
-            nix log $(nix path-info --derivation .#checks.x86_64-linux.clippy) 2>/dev/null | grep -A12 -E '^(error|warning)' | grep -vE '^ *(\||=)' > a.txt || true
-            grep -vE 'copying path|^building|fetching|these .* paths|^(evaluating|running|unpacking|✅)' check.txt >> a.txt
+            grep -A9 -E '(> |^ *)(error|warning)(\[|:)|❌|FAILED|panicked' check.txt | grep -vE 'Compiling|Checking|copying path' > a.txt || true
             split -b 3500 a.txt part.; for p in $(ls part.* | head -9); do note "$p" "$(cat $p)" error; done
           fi
           exit "$rc"
