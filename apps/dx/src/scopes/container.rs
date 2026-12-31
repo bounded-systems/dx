@@ -454,18 +454,7 @@ impl Run {
             )
         })?;
 
-        if !exit_status.success() {
-            let exit_code = exit_status.code().unwrap_or(1);
-            eprintln!("   Container exited with code: {}", exit_code);
-
-            // Don't treat container exit codes as errors - just report them
-            if exit_code != 0 {
-                eprintln!("⚠️  Container command completed with non-zero exit code");
-            }
-        } else {
-            eprintln!("✅ Container completed successfully");
-        }
-
+        super::end_as_container(exit_status);
         Ok(())
     }
 }

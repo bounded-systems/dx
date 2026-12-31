@@ -153,6 +153,21 @@ fn the_line_a_pod_prints_brings_the_work_back_past_a_newer_stash() {
 }
 
 #[test]
+fn a_command_in_a_container_ends_dx_with_its_own_code() {
+    for scope in [&["container"][..], &["pod", "--backend", "docker"]] {
+        for code in [0, 7] {
+            let repo = Repo::new();
+            repo.program("docker", &format!("[ \"$1\" != run ] || exit {code}"));
+            let args = [&["run"], scope, &["--", "some-test"]].concat();
+
+            let output = repo.dx(&args, &[]);
+
+            assert_eq!(output.status.code(), Some(code), "{args:?}: {output:?}");
+        }
+    }
+}
+
+#[test]
 fn a_build_brings_back_its_own_stash_past_a_newer_one() {
     let repo = Repo::with_unsaved_work();
     repo.program(
