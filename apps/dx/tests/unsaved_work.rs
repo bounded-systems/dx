@@ -253,3 +253,42 @@ fn a_strict_build_of_a_clean_tree_builds() {
     assert!(output.status.success(), "{output:?}");
     assert!(repo.dir.path().join("built").exists(), "{output:?}");
 }
+
+#[test]
+fn a_strict_build_stops_when_git_cannot_say_if_work_is_unsaved() {
+    for reason in ["failing", "other owner", "no repository", "missing"] {
+        let repo = Repo::new();
+        repo.program("just", "touch ../built");
+        let programs = repo.dir.path().join("programs");
+        let mut vars = vec![];
+        match reason {
+            "failing" => repo.program("git", "echo broken >&2\nexit 1"),
+            "other owner" => vars.push(("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")),
+            "no repository" => fs::remove_dir_all(repo.file(".git")).unwrap(),
+            _ => vars.push(("PATH", programs.to_str().unwrap())),
+        }
+
+        let output = repo.dx(&["build", "dx", "--strict"], &vars);
+
+        assert!(!output.status.success(), "{reason}: {output:?}");
+        let printed = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            printed.contains("git could not say whether work is unsaved"),
+            "{reason}: {printed}"
+        );
+        assert!(!repo.dir.path().join("built").exists(), "{reason}");
+    }
+}
+
+#[test]
+fn a_strict_build_sees_new_files_that_git_is_set_to_hide() {
+    let repo = Repo::new();
+    repo.program("just", "touch ../built");
+    repo.git(&["config", "status.showUntrackedFiles", "no"]);
+    repo.write("untracked.txt", "new\n");
+
+    let output = repo.dx(&["build", "dx", "--strict"], &[]);
+
+    assert!(!output.status.success(), "{output:?}");
+    assert!(!repo.dir.path().join("built").exists(), "{output:?}");
+}
