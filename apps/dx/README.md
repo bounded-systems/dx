@@ -22,15 +22,17 @@ The last three lines count as set with any value, even `0`. The order is: the `-
 then off when output is not a terminal, then force, disable, `DX_WARPIFY=1` and detection.
 
 ### Shell & Pod Behavior
-`dx run shell` replaces the current shell when `IN_NIX_SHELL` is set. In another kind of devshell an
-interactive `dx run shell` prints a hint and stops. With the DevPod backend, an interactive
+An interactive `dx run shell` replaces the current shell when `IN_NIX_SHELL` is set. In another kind
+of devshell it prints a hint and stops. Given a command, it runs the command and replaces nothing. With the DevPod backend, an interactive
 `dx run pod` inside a pod switches to the new one.
 This avoids accidentally deep nesting of environments.
 
-`dx run shell` stashes uncommitted and untracked changes before it enters the shell or runs the
-command, as the [contract](../../docs/DX_CONTRACT_INVARIANT.md) asks. The stash is named
-`dx-auto-stash-<time>`; `git stash pop` brings the changes back. There is no flag to turn this off,
-so commit first if the command needs your changes. `dx run pod` stashes only with `--wip`.
+`dx run shell` refuses to start while there are uncommitted or untracked changes, as the
+[contract](../../docs/DX_CONTRACT_INVARIANT.md) asks. It lists them, leaves them as they are and
+exits with an error. Commit them if the command needs them. With `--wip`, dx puts them into a stash
+named `dx-auto-stash-<time>` and goes on without them. It prints the `git stash apply` line that
+brings them back; dx does not run that line for you, and a copy stays in the stash list.
+`dx run pod` also stashes only with `--wip`.
 
 To control this behavior:
 - Set `DX_DISABLE_AUTOSWITCH=1` to prevent auto-switching and get a warning instead
