@@ -94,23 +94,26 @@ pub fn build_dx(opts: BuildOpts) -> Result<()> {
     // Get initial git status for provenance tracking
     let git_status = GitStatus::check(None).ok();
 
+    // Not from `git_status`: that needs a git in the default Nix profile, and without one
+    // --strict would pass over unsaved work in silence.
+    if opts.strict && is_git_dirty()? {
+        bail!(
+            "Git tree is dirty (strict mode). Options:\n  \
+             • Commit changes: git add -A && git commit -m 'WIP'\n  \
+             • Remove --strict flag\n  \
+             • Use --wip to auto-stash"
+        );
+    }
+
     // Handle git state based on options and cleanliness
     if let Some(ref git) = git_status {
-        if opts.strict && !git.clean {
-            bail!(
-                "Git tree is dirty (strict mode). Options:\n  \
-                 • Commit changes: git add -A && git commit -m 'WIP'\n  \
-                 • Remove --strict flag\n  \
-                 • Use --wip to auto-stash"
-            );
-        } else if !opts.wip && !git.clean && opts.verbose {
+        if !opts.wip && !git.clean && opts.verbose {
             eprintln!("dx: Warning - building with dirty git tree");
             eprintln!("dx: {}", git.summary());
         }
     }
 
-    // Not from `git_status`: that needs a git in the default Nix profile, and without one
-    // --wip would be passed over in silence.
+    // Not from `git_status` either, for the same reason.
     let stash_id = if opts.wip && is_git_dirty()? {
         auto_stash_before_build(&opts)?
     } else {
