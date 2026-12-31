@@ -335,9 +335,6 @@ fn collect_system_info(verbose: bool) -> Result<SystemInfo> {
         .to_string_lossy()
         .to_string();
 
-    let mut system = sysinfo::System::new_all();
-    system.refresh_all();
-
     let os = format!(
         "{} {}",
         sysinfo::System::name().unwrap_or("Unknown".to_string()),
