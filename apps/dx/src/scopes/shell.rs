@@ -233,9 +233,6 @@ impl Run {
         let shell_type = if self.pure { "pure" } else { "impure" };
         eprintln!("🐚 Entering {} development shell...", shell_type);
 
-        // Refuse, or stash with --wip, before anything else happens (DX contract requirement)
-        self.handle_unsaved_work()?;
-
         // Get current system
         let system = crate::nix::NixUtil::current_system()?;
 
@@ -289,7 +286,7 @@ impl Run {
                 std::env::set_var("DX_SWITCH", "1");
                 return self.exec_switch(&attr);
             } else {
-                // Auto-switch disabled - show hint
+                // Auto-switch disabled - show hint. No shell opens, so unsaved work stays as it is.
                 eprintln!("[dx] Already in devshell. Use --switch to replace current shell.");
                 return Ok(());
             }
@@ -302,6 +299,8 @@ impl Run {
     }
 
     fn exec_shell(&self, attr: &str, interactive: bool, apply_warpify: bool) -> Result<()> {
+        self.handle_unsaved_work()?;
+
         if interactive {
             // Interactive shell
             if apply_warpify {
@@ -402,7 +401,8 @@ impl Run {
 
     /// Refuse to start while work is uncommitted (DX contract requirement).
     /// With `--wip`, stash the work instead, with a timestamp-based message for easy
-    /// identification, and print the line that brings it back.
+    /// identification, and print the line that brings it back. Called only where a shell
+    /// really opens, so that no work is stashed for nothing.
     fn handle_unsaved_work(&self) -> Result<()> {
         // Check if we're in a git repository
         if !self.is_git_repo()? {
@@ -433,7 +433,7 @@ impl Run {
         let stash_msg = format!("dx-auto-stash-{}", timestamp);
 
         // Stash both staged and unstaged changes
-        let stash_id = self.git_stash(&stash_msg)?;
+        let stash_id = Self::git_stash(&stash_msg, &[])?;
 
         eprintln!("✅ Changes stashed as: {}", stash_msg);
         eprintln!("💡 To bring them back: {}", restore_line(&stash_id));
@@ -502,6 +502,8 @@ impl Run {
     fn exec_switch(&self, attr: &str) -> Result<()> {
         use std::os::unix::process::CommandExt;
 
+        self.handle_unsaved_work()?;
+
         // Get user's preferred shell from environment
         let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/bash".to_string());
 
@@ -539,10 +541,13 @@ impl Run {
         }
     }
 
-    /// Create a git stash with the given message and return its commit id
-    fn git_stash(&self, message: &str) -> Result<String> {
+    /// Create a git stash with the given message and return its commit id. The message must be
+    /// a new one: it is how the new stash is told from an older one.
+    pub(crate) fn git_stash(message: &str, options: &[&str]) -> Result<String> {
         let output = std::process::Command::new("git")
-            .args(["stash", "push", "-u", "-m", message])
+            .args(["stash", "push", "-u"])
+            .args(options)
+            .args(["-m", message])
             .output()
             .map_err(|e| {
                 DxError::new(
@@ -576,7 +581,7 @@ impl Run {
 
 /// The line that brings one stash back, staged files staged again. It names the stash by its
 /// id, so it is right even after newer stashes, and it leaves a copy in the stash list.
-fn restore_line(stash_id: &str) -> String {
+pub(crate) fn restore_line(stash_id: &str) -> String {
     format!("git stash apply --index {stash_id}")
 }
 

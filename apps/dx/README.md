@@ -32,7 +32,10 @@ This avoids accidentally deep nesting of environments.
 exits with an error. Commit them if the command needs them. With `--wip`, dx puts them into a stash
 named `dx-auto-stash-<time>` and goes on without them. It prints the `git stash apply` line that
 brings them back; dx does not run that line for you, and a copy stays in the stash list.
-`dx run pod` also stashes only with `--wip`.
+`dx run pod` also stashes only with `--wip`, and prints the same line.
+
+`dx build dx --wip` stashes what is not staged, builds, and brings it back itself; a copy stays in
+the stash list. It refuses a file that is staged and then changed again.
 
 To control this behavior:
 - Set `DX_DISABLE_AUTOSWITCH=1` to prevent auto-switching and get a warning instead

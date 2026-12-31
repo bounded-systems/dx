@@ -266,10 +266,13 @@ impl Run {
             let stash_msg = format!("dx-auto-stash-pod-{}", timestamp);
 
             // Stash both staged and unstaged changes
-            self.git_stash(&stash_msg)?;
+            let stash_id = super::shell::Run::git_stash(&stash_msg, &[])?;
 
             eprintln!("✅ Changes stashed as: {}", stash_msg);
-            eprintln!("💡 To restore later: git stash pop");
+            eprintln!(
+                "💡 To bring them back: {}",
+                super::shell::restore_line(&stash_id)
+            );
         }
 
         Ok(())
@@ -308,29 +311,6 @@ impl Run {
 
         let status_output = String::from_utf8_lossy(&output.stdout);
         Ok(!status_output.trim().is_empty())
-    }
-
-    /// Create a git stash with the given message
-    fn git_stash(&self, message: &str) -> Result<()> {
-        let output = Command::new("git")
-            .args(["stash", "push", "-u", "-m", message])
-            .output()
-            .map_err(|e| {
-                DxError::new(
-                    crate::errors::DxErrorCode::DXE1010,
-                    format!("Failed tocreate git stash: {}", e),
-                )
-            })?;
-
-        if !output.status.success() {
-            let stderr = String::from_utf8_lossy(&output.stderr);
-            return Err(DxError::new(
-                crate::errors::DxErrorCode::DXE1010,
-                format!("Git stash failed: {}", stderr),
-            ));
-        }
-
-        Ok(())
     }
 
     /// Check if devpod should be preferred over container runtimes
