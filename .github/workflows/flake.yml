@@ -59,7 +59,7 @@ jobs:
         run: |
           # Test both pure and default shells
           log="$RUNNER_TEMP/shell-entry.log"
-          for mode in pure default no-such-shell; do
+          for mode in pure default; do
             echo "Testing $mode shell..."
             nix develop .#$mode --command true 2>&1 | tee "$log" || {
               # Put what Nix said on the check itself: from its first error on, or else the end.
