@@ -832,6 +832,144 @@ mod tests {
         assert!(!calls.contains("DX_WARPIFY"), "{calls}");
     }
 
+    /// Run git in a made-up repository; its settings do not come from the user's own.
+    fn git(args: &[&str]) -> String {
+        let output = std::process::Command::new("git")
+            .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
+            .args(["-c", "commit.gpgsign=false"])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "git {args:?}: {output:?}");
+        String::from_utf8(output.stdout).unwrap()
+    }
+
+    /// A made-up repository with one commit, as the current folder, and a stand-in Nix outside it.
+    fn repo_with_fake_nix() -> crate::scopes::test_env::TestEnv {
+        let mut test_env = crate::scopes::test_env::TestEnv::new(&[
+            ("DX_ALLOW_NESTED", Some("1")),
+            ("DX_FORCE_WARPIFY", None),
+            ("DX_DISABLE_WARPIFY_AUTO", Some("1")),
+            ("NIX_SYSTEM", Some("x86_64-linux")),
+            // `dx run shell` calls git itself, and a stash needs a name and an address
+            ("GIT_AUTHOR_NAME", Some("Test")),
+            ("GIT_AUTHOR_EMAIL", Some("test@example.com")),
+            ("GIT_COMMITTER_NAME", Some("Test")),
+            ("GIT_COMMITTER_EMAIL", Some("test@example.com")),
+        ]);
+        let nix = test_env.fake_program("nix");
+        test_env.set("DX_NIX_PATH", nix.to_str());
+
+        std::fs::create_dir("repo").unwrap();
+        std::env::set_current_dir("repo").unwrap();
+        git(&["init", "--quiet"]);
+        std::fs::write("tracked.txt", "old\n").unwrap();
+        std::fs::write("staged.txt", "old\n").unwrap();
+        git(&["add", "."]);
+        git(&["commit", "--quiet", "-m", "first"]);
+        test_env
+    }
+
+    /// Change one tracked file, stage another, and add a file git does not know.
+    fn leave_unsaved_work() {
+        std::fs::write("tracked.txt", "new\n").unwrap();
+        std::fs::write("staged.txt", "new\n").unwrap();
+        git(&["add", "staged.txt"]);
+        std::fs::write("untracked.txt", "new\n").unwrap();
+    }
+
+    const UNSAVED_STATUS: &str = "M  staged.txt\n M tracked.txt\n?? untracked.txt\n";
+
+    fn assert_work_is_there() {
+        assert_eq!(git(&["status", "--porcelain"]), UNSAVED_STATUS);
+        for file in ["tracked.txt", "staged.txt", "untracked.txt"] {
+            assert_eq!(std::fs::read_to_string(file).unwrap(), "new\n", "{file}");
+        }
+    }
+
+    /// `dx run shell <options> -- echo hello`, read as the command line reads it.
+    fn run_shell(options: &[&str]) -> Result<()> {
+        #[derive(clap::Parser)]
+        struct Line {
+            #[command(flatten)]
+            run: Run,
+        }
+        let mut words = vec!["shell", "--pure"];
+        words.extend(options);
+        words.extend(["--", "echo", "hello"]);
+        let line = <Line as clap::Parser>::try_parse_from(words);
+        line.unwrap_or_else(|e| panic!("{e}")).run.exec()
+    }
+
+    #[test]
+    fn unsaved_work_is_refused_and_left_alone() {
+        let test_env = repo_with_fake_nix();
+        leave_unsaved_work();
+
+        let result = run_shell(&[]);
+
+        assert_work_is_there();
+        assert_eq!(git(&["stash", "list"]), "");
+        assert_eq!(test_env.calls("nix"), "");
+        let message = result.unwrap_err().to_string();
+        for words in [
+            "changed: tracked.txt",
+            "staged: staged.txt",
+            "new: untracked.txt",
+            "git commit",
+            "--wip",
+        ] {
+            assert!(message.contains(words), "no {words:?} in: {message}");
+        }
+    }
+
+    #[test]
+    fn each_kind_of_unsaved_work_is_refused_alone() {
+        for kind in ["tracked", "staged", "untracked"] {
+            let test_env = repo_with_fake_nix();
+            let file = format!("{kind}.txt");
+            std::fs::write(&file, "new\n").unwrap();
+            if kind == "staged" {
+                git(&["add", &file]);
+            }
+            let before = git(&["status", "--porcelain"]);
+
+            assert!(run_shell(&[]).is_err(), "{kind}");
+
+            assert_eq!(git(&["status", "--porcelain"]), before);
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), "new\n");
+            assert_eq!(git(&["stash", "list"]), "");
+            assert_eq!(test_env.calls("nix"), "");
+        }
+    }
+
+    #[test]
+    fn wip_stashes_the_work_and_runs_the_command() {
+        let test_env = repo_with_fake_nix();
+        leave_unsaved_work();
+
+        run_shell(&["--wip"]).unwrap();
+
+        assert_eq!(git(&["status", "--porcelain"]), "");
+        assert_eq!(std::fs::read_to_string("tracked.txt").unwrap(), "old\n");
+        let stashes = git(&["stash", "list"]);
+        assert_eq!(stashes.lines().count(), 1, "{stashes}");
+        assert!(stashes.contains("dx-auto-stash-"), "{stashes}");
+        assert!(test_env.calls("nix").contains("-c echo hello"));
+    }
+
+    #[test]
+    fn a_clean_tree_runs_the_command_and_stashes_nothing() {
+        for options in [vec![], vec!["--wip"]] {
+            let test_env = repo_with_fake_nix();
+
+            run_shell(&options).unwrap();
+
+            assert_eq!(git(&["stash", "list"]), "");
+            assert!(test_env.calls("nix").contains("-c echo hello"));
+        }
+    }
+
     #[test]
     fn test_resolve_warpify_precedence() {
         // CLI flag always wins
