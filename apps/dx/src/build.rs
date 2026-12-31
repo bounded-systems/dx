@@ -477,10 +477,17 @@ fn save_build_provenance(provenance: &BuildProvenance) -> Result<()> {
 // Git workflow helpers
 
 fn is_git_dirty() -> Result<bool> {
+    const CANNOT_SAY: &str = "dx did not build: git could not say whether work is unsaved";
     let output = Command::new("git")
-        .args(["status", "--porcelain"])
+        .args(["status", "--porcelain", "--untracked-files=all"])
         .output()
-        .context("failed to check git status")?;
+        .context(CANNOT_SAY)?;
+
+    // A git that fails prints no changes, which would read as a clean tree
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        bail!("{CANNOT_SAY}: {}", stderr.trim_end());
+    }
 
     Ok(!output.stdout.is_empty())
 }
