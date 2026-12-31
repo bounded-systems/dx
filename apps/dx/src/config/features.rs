@@ -249,7 +249,8 @@ mod tests {
     fn test_feature_dependencies() {
         let mut config = Config::default();
 
-        // Try to enable a feature with unmet dependencies
+        // Try to enable a feature with unmet dependencies (devshell is on by default)
+        disable_feature("devshell", &mut config).unwrap();
         let result = enable_feature("nesting", &mut config);
         assert!(result.is_err());
 
