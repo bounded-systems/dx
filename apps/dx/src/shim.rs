@@ -394,6 +394,13 @@ fn try_router_execution(tool: &str, args: &[String]) -> Result<()> {
 
 /// Replace dx with the tool. The mark against recursion ends here: the tool may use other shims.
 fn exec_tool(path: &Path, args: &[String]) -> Result<()> {
+    // A bare name would be looked up on PATH again, and that could find the shim instead.
+    let path = std::path::absolute(path).map_err(|e| {
+        DxError::new(
+            DxErrorCode::DXE1001,
+            format!("Failed to find {}: {}", path.display(), e),
+        )
+    })?;
     let mut command = Command::new(path);
     command.args(args).env_remove("DX_SHIM_TOOL");
 
