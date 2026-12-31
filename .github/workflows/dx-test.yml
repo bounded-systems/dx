@@ -51,8 +51,17 @@ jobs:
         shell: bash
         run: cargo test --locked --no-fail-fast -p dx-installer 2>&1 | tee "$RUNNER_TEMP/installer-tests.log"
 
-      - name: Test dx-provenance
+      # Built and run in two steps, each with a limit, so a wait shows which of them it was.
+      - name: Build the dx-provenance tests
+        id: build-provenance
         if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        shell: bash
+        run: cargo test --locked --no-run -p dx-provenance 2>&1 | tee "$RUNNER_TEMP/provenance-build-tests.log"
+
+      - name: Test dx-provenance
+        if: ${{ !cancelled() && steps.build-provenance.outcome == 'success' }}
+        timeout-minutes: 5
         shell: bash
         run: cargo test --locked --no-fail-fast -p dx-provenance 2>&1 | tee "$RUNNER_TEMP/provenance-tests.log"
 

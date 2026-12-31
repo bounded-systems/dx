@@ -55,12 +55,21 @@ jobs:
           }
       
       - name: Test shell entry
+        shell: bash # with pipefail, so tee does not hide a failure
         run: |
           # Test both pure and default shells
-          for mode in pure default; do
+          log="$RUNNER_TEMP/shell-entry.log"
+          for mode in pure default no-such-shell; do
             echo "Testing $mode shell..."
-            nix develop .#$mode --command true || {
-              echo "Failed to enter $mode shell"
+            nix develop .#$mode --command true 2>&1 | tee "$log" || {
+              # Put what Nix said on the check itself: from its first error on, or else the end.
+              text=$(awk '/error:/ { all = 1 } all' "$log")
+              [ -n "$text" ] || text=$(tail -n 20 "$log")
+              text=${text:0:4000}
+              text=${text//'%'/'%25'}
+              text=${text//$'\r'/'%0D'}
+              text=${text//$'\n'/'%0A'}
+              echo "::error title=Failed to enter the $mode shell::$text"
               exit 1
             }
           done
