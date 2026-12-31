@@ -1224,6 +1224,67 @@ mod tests {
         assert!(candidates.is_empty());
     }
 
+    /// Activate a made-up project with a stand-in `direnv` whose status gives `allowed`.
+    /// Returns the result and the calls `direnv` got.
+    fn activate_with_stand_in(allowed: &str) -> (Result<()>, String) {
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir = TempDir::new().unwrap();
+        let project = dir.path().join("project");
+        fs::create_dir(&project).unwrap();
+        fs::write(project.join(".envrc"), "use flake\n").unwrap();
+        let calls = dir.path().join("calls");
+        let direnv = dir.path().join("direnv");
+        fs::write(
+            &direnv,
+            format!(
+                "#!/bin/sh\necho \"$*\" >> '{}'\n\
+                 if [ \"$1\" = status ]; then echo 'Found RC allowed {allowed}'; fi\n",
+                calls.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&direnv, fs::Permissions::from_mode(0o755)).unwrap();
+
+        let names = ["PATH", "XDG_STATE_HOME", "DX_DEV_SHELL_ACTIVE"];
+        let before = names.map(|name| (name, env::var_os(name)));
+        let path = env::var("PATH").unwrap();
+        env::set_var("PATH", format!("{}:{path}", dir.path().display()));
+        env::set_var("XDG_STATE_HOME", dir.path().join("state"));
+
+        let result = activate_with_direnv(&project, &Mode::Auto);
+
+        for (name, value) in before {
+            match value {
+                Some(value) => env::set_var(name, value),
+                None => env::remove_var(name),
+            }
+        }
+        (result, fs::read_to_string(calls).unwrap())
+    }
+
+    // direnv says true or false up to 2.32, and 0 (allowed), 1 (not yet) or 2 (denied) since.
+    #[test]
+    fn an_envrc_that_is_not_allowed_is_left_to_the_user() {
+        for allowed in ["false", "1", "2"] {
+            let (result, calls) = activate_with_stand_in(allowed);
+
+            let error = result.expect_err(allowed).to_string();
+            assert!(error.contains("direnv allow"), "{allowed}: {error}");
+            assert_eq!(calls, "status\n", "{allowed}");
+        }
+    }
+
+    #[test]
+    fn an_allowed_envrc_is_activated() {
+        for allowed in ["true", "0"] {
+            let (result, calls) = activate_with_stand_in(allowed);
+
+            assert!(result.is_ok(), "{allowed}: {result:?}");
+            assert_eq!(calls, "status\nexport zsh\n", "{allowed}");
+        }
+    }
+
     #[test]
     fn test_generate_envrc() {
         assert_eq!(generate_envrc(&Mode::Pure).unwrap(), "use flake .#pure\n");
