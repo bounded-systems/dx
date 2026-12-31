@@ -1,0 +1,39 @@
+name: dx tests
+
+# Runs dx's own unit tests: 34 of its 41 test files. Not run here, and why:
+#   apps/dx/src/builders/pod.rs, process.rs, scopes/self.rs
+#     no module names them, so they are never compiled
+#   apps/dx/tests/config.rs, integration.rs, shell_tests.rs
+#     they need a library target dx does not have (see apps/dx/Cargo.toml)
+#   apps/dx/tests/integration_test.rs
+#     installs dx into the home folder and expects ~/.dx/bin/dx
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # apps/dx/build.rs refuses a cargo that does not come from Nix unless this is set.
+      DX_ALLOW_FOREIGN_CARGO: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # rust-toolchain.toml pins the version; rustup installs it on first use.
+      # One thread: tests change environment variables and the current folder.
+      - name: Test the dx program
+        run: cargo test --locked -p dx --bin dx -- --test-threads=1
+
+      # Runs even if the step above is red, so one run shows every failure.
+      - name: Test the libraries
+        if: ${{ !cancelled() }}
+        run: cargo test --locked --no-fail-fast -p cache -p config -p dx-updater -p routing --lib -- --test-threads=1
