@@ -1,6 +1,6 @@
 name: dx tests
 
-# Runs dx's own tests: 36 of its 43 test files. Not run here, and why:
+# Runs dx's own tests. Not run here, and why:
 #   apps/dx/src/builders/pod.rs, process.rs, scopes/self.rs
 #     no module names them, so they are never compiled
 #   apps/dx/tests/config.rs, integration.rs, shell_tests.rs
