@@ -261,7 +261,7 @@ impl Run {
             .unwrap_or(false)
         {
             eprintln!("[dx:debug] Nested shells explicitly allowed via DX_ALLOW_NESTED=1");
-            return self.exec_shell(&attr, interactive, true);
+            return self.exec_shell(&attr, interactive, resolve_warpify(self.warpify));
         }
 
         // Handle shell switching logic
