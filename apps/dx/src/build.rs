@@ -94,23 +94,26 @@ pub fn build_dx(opts: BuildOpts) -> Result<()> {
     // Get initial git status for provenance tracking
     let git_status = GitStatus::check(None).ok();
 
+    // Not from `git_status`: that needs a git in the default Nix profile, and without one
+    // --strict would pass over unsaved work in silence.
+    if opts.strict && is_git_dirty()? {
+        bail!(
+            "Git tree is dirty (strict mode). Options:\n  \
+             • Commit changes: git add -A && git commit -m 'WIP'\n  \
+             • Remove --strict flag\n  \
+             • Use --wip to auto-stash"
+        );
+    }
+
     // Handle git state based on options and cleanliness
     if let Some(ref git) = git_status {
-        if opts.strict && !git.clean {
-            bail!(
-                "Git tree is dirty (strict mode). Options:\n  \
-                 • Commit changes: git add -A && git commit -m 'WIP'\n  \
-                 • Remove --strict flag\n  \
-                 • Use --wip to auto-stash"
-            );
-        } else if !opts.wip && !git.clean && opts.verbose {
+        if !opts.wip && !git.clean && opts.verbose {
             eprintln!("dx: Warning - building with dirty git tree");
             eprintln!("dx: {}", git.summary());
         }
     }
 
-    // Not from `git_status`: that needs a git in the default Nix profile, and without one
-    // --wip would be passed over in silence.
+    // Not from `git_status` either, for the same reason.
     let stash_id = if opts.wip && is_git_dirty()? {
         auto_stash_before_build(&opts)?
     } else {
@@ -474,10 +477,17 @@ fn save_build_provenance(provenance: &BuildProvenance) -> Result<()> {
 // Git workflow helpers
 
 fn is_git_dirty() -> Result<bool> {
+    const CANNOT_SAY: &str = "dx did not build: git could not say whether work is unsaved";
     let output = Command::new("git")
-        .args(["status", "--porcelain"])
+        .args(["status", "--porcelain", "--untracked-files=all"])
         .output()
-        .context("failed to check git status")?;
+        .context(CANNOT_SAY)?;
+
+    // A git that fails prints no changes, which would read as a clean tree
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        bail!("{CANNOT_SAY}: {}", stderr.trim_end());
+    }
 
     Ok(!output.stdout.is_empty())
 }
