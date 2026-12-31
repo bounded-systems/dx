@@ -58,8 +58,8 @@ builder.build()?;
 dx provides routing preview commands to help understand environment decisions:
 
 ```bash
-dx doctor shell-routing [--verbose]
-dx doctor pod-routing [--verbose]
+dx check doctor shell-routing [--verbose]
+dx check doctor pod-routing [--verbose]
 ```
 
 Output format:

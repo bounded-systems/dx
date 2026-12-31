@@ -268,8 +268,8 @@ impl Run {
             return self.exec_shell(&attr, interactive, resolve_warpify(self.warpify));
         }
 
-        // Handle shell switching logic
-        if crate::envctl::detect_devshell() {
+        // Handle shell switching logic. A switch opens a shell, so a given command never switches.
+        if interactive && crate::envctl::detect_devshell() {
             // Check if spawned by nix shell by env var heuristic
             let is_nix_subshell = std::env::var("IN_NIX_SHELL").is_ok();
 
@@ -289,7 +289,7 @@ impl Run {
                 eprintln!("🔄 Switching devshell ({})", mode);
                 std::env::set_var("DX_SWITCH", "1");
                 return self.exec_switch(&attr);
-            } else if interactive {
+            } else {
                 // Auto-switch disabled - show hint
                 eprintln!("[dx] Already in devshell. Use --switch to replace current shell.");
                 return Ok(());
@@ -858,6 +858,37 @@ mod tests {
         // Verify platform helpers are consistent with the main function
         let snippet = warpify_wrapper_snippet();
         assert!(snippet.contains(platform));
+    }
+
+    #[test]
+    fn a_command_runs_inside_a_nix_shell_instead_of_a_new_shell() {
+        #[derive(clap::Parser)]
+        struct Line {
+            #[command(flatten)]
+            run: Run,
+        }
+        for options in [vec!["shell"], vec!["shell", "--switch"]] {
+            let mut test_env = crate::scopes::test_env::TestEnv::new(&[
+                ("IN_NIX_SHELL", Some("impure")),
+                ("DX_ALLOW_NESTED", None),
+                ("DX_DISABLE_AUTOSWITCH", None),
+                ("DX_FORCE_WARPIFY", None),
+                ("DX_DISABLE_WARPIFY_AUTO", Some("1")),
+                ("NIX_SYSTEM", Some("x86_64-linux")),
+                // A switch looks for Nix here. Finding none, it fails instead of replacing
+                // the test process.
+                ("PATH", Some("/nonexistent")),
+            ]);
+            let nix = test_env.fake_program("nix");
+            test_env.set("DX_NIX_PATH", nix.to_str());
+
+            let words = [options, vec!["--", "echo", "hello"]].concat();
+            let line = <Line as clap::Parser>::parse_from(words);
+            line.run.exec().unwrap();
+
+            let calls = test_env.calls("nix");
+            assert!(calls.contains("-c echo hello"), "{calls}");
+        }
     }
 
     #[test]
