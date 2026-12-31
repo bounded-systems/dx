@@ -121,67 +121,25 @@ impl Check {
             eprintln!("🎯 Checking container: {}", name);
         }
 
-        if self.json {
-            return self.check_json();
+        // TODO: Implement these checks. Until then, never end as if something was checked.
+        let mut missing = vec!["Docker daemon"];
+        for (asked, check) in [
+            (self.json, "JSON output"),
+            (self.sbom, "SBOM"),
+            (self.security, "security"),
+            (self.reproducible, "reproducibility"),
+        ] {
+            if asked {
+                missing.push(check);
+            }
         }
-
-        self.check_human()
-    }
-
-    fn check_json(&self) -> Result<()> {
-        // TODO: Implement JSON container checks
-        eprintln!("📊 JSON container check not yet implemented");
-        Ok(())
-    }
-
-    fn check_human(&self) -> Result<()> {
-        eprintln!("📋 Running container environment checks...");
-
-        // Check Docker daemon availability
-        self.check_docker_daemon()?;
-
-        if self.sbom {
-            eprintln!("📦 Checking SBOM and determinism...");
-            self.check_sbom()?;
-        }
-
-        if self.security {
-            eprintln!("🔒 Checking security policies...");
-            self.check_security()?;
-        }
-
-        if self.reproducible {
-            eprintln!("🔄 Verifying image reproducibility...");
-            self.check_reproducibility()?;
-        }
-
-        eprintln!("✅ Container environment check complete");
-        Ok(())
-    }
-
-    fn check_docker_daemon(&self) -> Result<()> {
-        eprintln!("🔍 Checking Docker daemon...");
-        // TODO: Check if docker daemon is running
-        eprintln!("   Docker daemon check not yet implemented");
-        Ok(())
-    }
-
-    fn check_sbom(&self) -> Result<()> {
-        // TODO: Compare image SBOM to flake build
-        eprintln!("   SBOM validation not yet implemented");
-        Ok(())
-    }
-
-    fn check_security(&self) -> Result<()> {
-        // TODO: Run security scans on container images
-        eprintln!("   Security check not yet implemented");
-        Ok(())
-    }
-
-    fn check_reproducibility(&self) -> Result<()> {
-        // TODO: Verify container images are reproducible
-        eprintln!("   Reproducibility check not yet implemented");
-        Ok(())
+        Err(DxError::new(
+            crate::errors::DxErrorCode::DXE1010,
+            format!(
+                "Nothing was checked. Not yet implemented: {}",
+                missing.join(", ")
+            ),
+        ))
     }
 }
 
