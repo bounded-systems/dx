@@ -205,7 +205,7 @@ pub fn shim_rm_command(del_tools: &[String]) -> Result<()> {
             if name == "dx" {
                 continue;
             }
-            if !tools.iter().any(|t| t == &name) {
+            if !tools.contains(&name) {
                 let _ = std::fs::remove_file(entry.path());
             }
         }

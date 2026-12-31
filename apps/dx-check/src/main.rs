@@ -1197,7 +1197,7 @@ fn discover_homebrew() -> Result<Option<HomebrewInfo>> {
                 let bin_sample = if bin_dir.exists() {
                     fs::read_dir(&bin_dir)?
                         .filter_map(|entry| entry.ok())
-                        .filter(|entry| entry.file_type().map_or(false, |ft| ft.is_file()))
+                        .filter(|entry| entry.file_type().is_ok_and(|ft| ft.is_file()))
                         .take(5)
                         .map(|entry| entry.file_name().to_string_lossy().to_string())
                         .collect()
@@ -1208,7 +1208,7 @@ fn discover_homebrew() -> Result<Option<HomebrewInfo>> {
                 let cellar_count = if cellar_dir.exists() {
                     fs::read_dir(&cellar_dir)?
                         .filter_map(|entry| entry.ok())
-                        .filter(|entry| entry.file_type().map_or(false, |ft| ft.is_dir()))
+                        .filter(|entry| entry.file_type().is_ok_and(|ft| ft.is_dir()))
                         .count()
                 } else {
                     0
@@ -1248,7 +1248,7 @@ fn discover_nix(home_dir: &Path) -> Result<Option<NixInfo>> {
     // Check for additional profiles in /nix/var/nix/profiles
     if let Ok(entries) = fs::read_dir("/nix/var/nix/profiles") {
         for entry in entries.filter_map(|e| e.ok()) {
-            if entry.file_type().map_or(false, |ft| ft.is_symlink()) {
+            if entry.file_type().is_ok_and(|ft| ft.is_symlink()) {
                 profiles.push(entry.path().to_string_lossy().to_string());
             }
         }
@@ -1275,7 +1275,7 @@ fn discover_cargo(home_dir: &Path) -> Result<Option<CargoInfo>> {
 
     let binaries = fs::read_dir(&cargo_bin)?
         .filter_map(|entry| entry.ok())
-        .filter(|entry| entry.file_type().map_or(false, |ft| ft.is_file()))
+        .filter(|entry| entry.file_type().is_ok_and(|ft| ft.is_file()))
         .take(10)
         .map(|entry| entry.file_name().to_string_lossy().to_string())
         .collect();
@@ -1297,7 +1297,7 @@ fn discover_asdf(home_dir: &Path) -> Result<Option<AsdfInfo>> {
     let plugins = if plugins_dir.exists() {
         fs::read_dir(&plugins_dir)?
             .filter_map(|entry| entry.ok())
-            .filter(|entry| entry.file_type().map_or(false, |ft| ft.is_dir()))
+            .filter(|entry| entry.file_type().is_ok_and(|ft| ft.is_dir()))
             .map(|entry| entry.file_name().to_string_lossy().to_string())
             .collect()
     } else {
@@ -1321,7 +1321,7 @@ fn discover_pyenv(home_dir: &Path) -> Result<Option<PyenvInfo>> {
     let versions = if versions_dir.exists() {
         fs::read_dir(&versions_dir)?
             .filter_map(|entry| entry.ok())
-            .filter(|entry| entry.file_type().map_or(false, |ft| ft.is_dir()))
+            .filter(|entry| entry.file_type().is_ok_and(|ft| ft.is_dir()))
             .take(5)
             .map(|entry| entry.file_name().to_string_lossy().to_string())
             .collect()
@@ -1346,7 +1346,7 @@ fn discover_rbenv(home_dir: &Path) -> Result<Option<RbenvInfo>> {
     let versions = if versions_dir.exists() {
         fs::read_dir(&versions_dir)?
             .filter_map(|entry| entry.ok())
-            .filter(|entry| entry.file_type().map_or(false, |ft| ft.is_dir()))
+            .filter(|entry| entry.file_type().is_ok_and(|ft| ft.is_dir()))
             .take(5)
             .map(|entry| entry.file_name().to_string_lossy().to_string())
             .collect()
@@ -1372,7 +1372,7 @@ fn discover_nodenv(home_dir: &Path) -> Result<Option<NodeInfo>> {
         if versions_dir.exists() {
             let versions: Vec<String> = fs::read_dir(&versions_dir)?
                 .filter_map(|entry| entry.ok())
-                .filter(|entry| entry.file_type().map_or(false, |ft| ft.is_dir()))
+                .filter(|entry| entry.file_type().is_ok_and(|ft| ft.is_dir()))
                 .take(3)
                 .map(|entry| entry.file_name().to_string_lossy().to_string())
                 .collect();
@@ -1388,7 +1388,7 @@ fn discover_nodenv(home_dir: &Path) -> Result<Option<NodeInfo>> {
         if versions_dir.exists() {
             let versions: Vec<String> = fs::read_dir(&versions_dir)?
                 .filter_map(|entry| entry.ok())
-                .filter(|entry| entry.file_type().map_or(false, |ft| ft.is_dir()))
+                .filter(|entry| entry.file_type().is_ok_and(|ft| ft.is_dir()))
                 .take(3)
                 .map(|entry| entry.file_name().to_string_lossy().to_string())
                 .collect();
@@ -1417,7 +1417,7 @@ fn discover_pipx(home_dir: &Path) -> Result<Option<PipxInfo>> {
     let venvs = if pipx_venvs.exists() {
         fs::read_dir(&pipx_venvs)?
             .filter_map(|entry| entry.ok())
-            .filter(|entry| entry.file_type().map_or(false, |ft| ft.is_dir()))
+            .filter(|entry| entry.file_type().is_ok_and(|ft| ft.is_dir()))
             .take(10)
             .map(|entry| entry.file_name().to_string_lossy().to_string())
             .collect()
@@ -1442,7 +1442,7 @@ fn discover_sdkman(home_dir: &Path) -> Result<Option<SdkmanInfo>> {
     let candidates = if candidates_dir.exists() {
         fs::read_dir(&candidates_dir)?
             .filter_map(|entry| entry.ok())
-            .filter(|entry| entry.file_type().map_or(false, |ft| ft.is_dir()))
+            .filter(|entry| entry.file_type().is_ok_and(|ft| ft.is_dir()))
             .take(10)
             .map(|entry| entry.file_name().to_string_lossy().to_string())
             .collect()

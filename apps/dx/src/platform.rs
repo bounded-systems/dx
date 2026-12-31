@@ -45,7 +45,6 @@ mod tests {
     #[test]
     fn uname_is_non_empty() {
         assert!(!uname().is_empty());
-        assert!(uname().len() > 0);
     }
 
     #[test]

@@ -3,7 +3,6 @@ use clap::{Args, CommandFactory};
 
 /// Host scope: system-wide environment management
 /// Covers Home Manager, router index, shims, PATH validation, foreign package managers
-
 #[derive(Args, Debug)]
 pub struct Check {
     /// Output in JSON format

@@ -4,7 +4,6 @@ use clap::Args;
 
 /// Tool scope: individual tool execution via dx routing
 /// Covers tool routing, execution, and explanation
-
 #[derive(Args, Debug)]
 pub struct Run {
     /// Tool name to route and execute
