@@ -464,27 +464,18 @@ pub fn activate_with_direnv(path: &Path, mode: &Mode) -> Result<()> {
     let start_time = Instant::now();
     ensure_quiet_logging()?;
 
-    // Check if .envrc needs to be allowed
+    // Allowing an .envrc lets it run code, so that is the user's choice
     let envrc_path = path.join(".envrc");
     if envrc_path.exists() && !is_direnv_allowed(path)? {
-        debug_log("Running direnv allow");
-        let allow_output = nix_paths::cmd("direnv")
-            .arg("allow")
-            .arg(".")
-            .current_dir(path)
-            .env("DIRENV_LOG_FORMAT", "")
-            .output()
-            .context("Failed to run direnv allow")?;
-
-        if !allow_output.status.success() {
-            let stderr = String::from_utf8_lossy(&allow_output.stderr);
-            return Err(anyhow!("direnv allow failed: {}", stderr));
-        }
+        return Err(anyhow!(
+            "{} is not allowed. Read it, then run `direnv allow` in that folder.",
+            envrc_path.display()
+        ));
     }
 
     // Check time budget
     if start_time.elapsed() > Duration::from_millis(100) {
-        debug_log("Direnv activation timeout during allow");
+        debug_log("Direnv activation timeout during status");
         return Err(anyhow!("Direnv activation timeout"));
     }
 
@@ -640,8 +631,10 @@ fn is_direnv_allowed(path: &Path) -> Result<bool> {
 
     if output.status.success() {
         let status_output = String::from_utf8_lossy(&output.stdout);
-        // direnv status shows "Found RC allowed true" when allowed
-        Ok(status_output.contains("RC allowed true"))
+        // When allowed, direnv says "true" up to 2.32 and "0" since
+        Ok(status_output
+            .lines()
+            .any(|line| matches!(line, "Found RC allowed true" | "Found RC allowed 0")))
     } else {
         // If direnv status fails, assume not allowed
         Ok(false)
