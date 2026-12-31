@@ -511,3 +511,25 @@ impl NixUtil {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_command_gets_no_words_that_are_not_its_own() {
+        let mut test_env = crate::scopes::test_env::TestEnv::new(&[]);
+        let nix = test_env.fake_program("nix");
+        test_env.set("DX_NIX_PATH", nix.to_str());
+
+        let command = ["echo".to_string(), "hello".to_string()];
+        NixUtil::develop_command(".#pure", &command, true, false).unwrap();
+
+        let calls = test_env.calls("nix");
+        let (options, words) = calls.trim_end().split_once(" -c ").unwrap();
+        assert_eq!(words, "echo hello", "{calls}");
+        assert!(options.contains("--impure"), "{calls}");
+        // Nix refuses --keep unless --ignore-environment is given too
+        assert!(!options.contains("--keep"), "{calls}");
+    }
+}
