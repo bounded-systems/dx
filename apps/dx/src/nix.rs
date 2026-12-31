@@ -405,8 +405,8 @@ impl NixUtil {
         Ok(output.lines().iter().map(|s| s.to_string()).collect())
     }
 
-    /// Enter a development shell interactively
-    pub fn develop_interactive(attr: &str, impure: bool, accept_flake_config: bool) -> Result<()> {
+    /// The Nix command that opens a development shell
+    fn interactive_command(attr: &str, impure: bool, accept_flake_config: bool) -> NixCmd {
         let mut cmd = NixCmd::new("develop")
             .arg(attr)
             .no_write_lock_file()
@@ -420,17 +420,14 @@ impl NixUtil {
             cmd = cmd.accept_flake_config();
         }
 
-        // Forward terminal and Warp-related environment variables for auto-warpify
-        cmd = cmd.args([
-            "--keep",
-            "TERM_PROGRAM",
-            "--keep",
-            "WARP_SESSION_ID",
-            "--keep",
-            "WARP_IS_LOCAL_SHELL_SESSION",
-            "--keep",
-            "TERM_PROGRAM_VERSION",
-        ]);
+        // The terminal and Warp variables need no option: without --ignore-environment Nix
+        // passes them all on.
+        cmd
+    }
+
+    /// Enter a development shell interactively
+    pub fn develop_interactive(attr: &str, impure: bool, accept_flake_config: bool) -> Result<()> {
+        let cmd = Self::interactive_command(attr, impure, accept_flake_config);
 
         #[cfg(unix)]
         {
@@ -521,5 +518,21 @@ mod tests {
         assert!(options.contains("--impure"), "{calls}");
         // Nix refuses --keep unless --ignore-environment is given too
         assert!(!options.contains("--keep"), "{calls}");
+    }
+
+    #[test]
+    fn an_open_shell_gets_only_options_nix_takes() {
+        // Read, not run: opening a shell replaces the test process
+        let cmd = NixUtil::interactive_command(".#pure", true, false);
+
+        let options = [
+            "nix",
+            "develop",
+            ".#pure",
+            "--no-write-lock-file",
+            "--accept-flake-config",
+            "--impure",
+        ];
+        assert_eq!(cmd.args, options);
     }
 }
