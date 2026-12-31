@@ -407,9 +407,9 @@ fn exec_tool(path: &Path, args: &[String]) -> Result<()> {
 
     #[cfg(not(unix))]
     {
-        let status = command.status().map_err(|e| {
-            DxError::new(DxErrorCode::DXE1001, format!("Failed to execute: {}", e))
-        })?;
+        let status = command
+            .status()
+            .map_err(|e| DxError::new(DxErrorCode::DXE1001, format!("Failed to execute: {}", e)))?;
         std::process::exit(status.code().unwrap_or(1));
     }
 }
