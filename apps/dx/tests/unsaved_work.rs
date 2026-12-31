@@ -268,6 +268,20 @@ fn a_strict_build_refuses_unsaved_work_and_builds_nothing() {
 }
 
 #[test]
+fn a_container_check_that_does_not_exist_yet_does_not_end_well() {
+    for option in ["--json", "--sbom", "--security", "--reproducible", "dev"] {
+        let repo = Repo::new();
+
+        let output = repo.dx(&["check", "container", option], &[]);
+
+        assert!(!output.status.success(), "{option}: {output:?}");
+        let printed = String::from_utf8_lossy(&output.stderr);
+        assert!(printed.contains("DXE1010"), "{option}: {printed}");
+        assert!(!printed.contains("complete"), "{option}: {printed}");
+    }
+}
+
+#[test]
 fn a_strict_build_of_a_clean_tree_builds() {
     let repo = Repo::new();
     repo.program("just", "touch ../built");
