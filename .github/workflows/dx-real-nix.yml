@@ -1,0 +1,57 @@
+name: dx with real Nix
+
+# Starts a real Nix shell through dx in each way there is, with unsaved work in made-up
+# repositories. The other tests give dx a stand-in for Nix.
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/dx/**'
+      - 'crates/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - 'flake.lock'
+      - '.github/workflows/dx-real-nix.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  real-nix:
+    name: Real Nix shells
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # apps/dx/build.rs refuses a cargo that does not come from Nix unless this is set.
+      DX_ALLOW_FOREIGN_CARGO: "1"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+
+      - name: Start each kind of shell
+        shell: bash # with pipefail, so tee does not hide a red test
+        run: cargo test --locked -p dx --test real_nix -- --ignored --nocapture 2>&1 | tee "$RUNNER_TEMP/real-nix.log"
+
+      # One line for each way that opened a shell and kept the work; red if there is none.
+      - name: Name what was started
+        shell: bash
+        run: |
+          text=$(grep ': Ok(())$' "$RUNNER_TEMP/real-nix.log")
+          text=${text//$'\n'/'%0A'}
+          echo "::notice title=Shells that opened and kept the work::$text"
+
+      # Puts what went wrong on the check itself.
+      - name: Name the failures
+        if: ${{ failure() }}
+        shell: bash
+        run: |
+          text=$(awk '/^error/ || /panicked at/ { all = 1 } all' "$RUNNER_TEMP/real-nix.log" | head -c 12000)
+          text=${text//'%'/'%25'}
+          text=${text//$'\r'/'%0D'}
+          text=${text//$'\n'/'%0A'}
+          echo "::error title=real-nix::$text"
