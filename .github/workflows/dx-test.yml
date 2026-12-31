@@ -51,6 +51,11 @@ jobs:
         shell: bash
         run: cargo test --locked --no-fail-fast -p dx-installer 2>&1 | tee "$RUNNER_TEMP/installer-tests.log"
 
+      - name: Test dx-provenance
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: cargo test --locked --no-fail-fast -p dx-provenance 2>&1 | tee "$RUNNER_TEMP/provenance-tests.log"
+
       # Puts compile errors and failed tests on the check itself, one annotation per log.
       - name: Name the failures
         if: ${{ failure() }}
