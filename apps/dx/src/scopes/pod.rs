@@ -470,14 +470,10 @@ impl Run {
 
         eprintln!("🚀 Using DevPod backend");
 
-        // Early exit if nesting is explicitly allowed
+        // Nesting skips the switching logic and starts the workspace below
         if detect_nested_allowed() {
             eprintln!("[dx:debug] Nested pods explicitly allowed via DX_ALLOW_NESTED=1");
-            return self.run_devpod_backend(attr);
-        }
-
-        // Handle pod switching logic
-        if detect_active_pod() {
+        } else if detect_active_pod() {
             let interactive = self.args.is_empty();
             let pod_switch = !detect_autoswitch_disabled();
 
