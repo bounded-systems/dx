@@ -31,9 +31,25 @@ jobs:
       # rust-toolchain.toml pins the version; rustup installs it on first use.
       # One thread: tests change environment variables and the current folder.
       - name: Test the dx program
-        run: cargo test --locked -p dx --bin dx -- --test-threads=1
+        shell: bash # with pipefail, so tee does not hide a red test
+        run: cargo test --locked -p dx --bin dx -- --test-threads=1 2>&1 | tee "$RUNNER_TEMP/dx-tests.log"
 
       # Runs even if the step above is red, so one run shows every failure.
       - name: Test the libraries
         if: ${{ !cancelled() }}
-        run: cargo test --locked --no-fail-fast -p cache -p config -p dx-updater -p routing --lib -- --test-threads=1
+        shell: bash
+        run: cargo test --locked --no-fail-fast -p cache -p config -p dx-updater -p routing --lib -- --test-threads=1 2>&1 | tee "$RUNNER_TEMP/library-tests.log"
+
+      # Puts compile errors and failed tests on the check itself, one annotation per log.
+      - name: Name the failures
+        if: ${{ failure() }}
+        shell: bash
+        run: |
+          for log in "$RUNNER_TEMP"/*-tests.log; do
+            text=$(awk '/^error/ { left = 8 } /^failures:/ { all = 1 } all || left-- > 0' "$log" | head -c 12000)
+            [ -n "$text" ] || continue
+            text=${text//'%'/'%25'}
+            text=${text//$'\r'/'%0D'}
+            text=${text//$'\n'/'%0A'}
+            echo "::error title=$(basename "$log" .log)::$text"
+          done
