@@ -829,6 +829,36 @@ mod tests {
     }
 
     #[test]
+    fn devpod_starts_inside_a_pod_when_nesting_is_allowed() {
+        let mut test_env = crate::scopes::test_env::TestEnv::new(&[
+            ("DX_ALLOW_NESTED", Some("1")),
+            ("DX_POD_ACTIVE", Some("1")),
+            // Without this a wrong turn would replace the test process with DevPod
+            ("DX_DISABLE_AUTOSWITCH", Some("1")),
+        ]);
+        test_env.fake_program("devpod");
+        test_env.fake_program("docker");
+        test_env.use_fakes_on_path();
+
+        let run = Run {
+            attr: ".#pure".to_string(),
+            pure: true,
+            impure: false,
+            profile: None,
+            backend: "devpod".to_string(),
+            image: None,
+            wip: false,
+            strict: false,
+            warpify: false,
+            args: vec![],
+        };
+        run.run_devpod_backend(".#pure").unwrap();
+
+        let calls = test_env.calls("devpod");
+        assert!(calls.contains("up . --provider docker"), "{calls}");
+    }
+
+    #[test]
     fn test_runtime_binary_names() {
         assert_eq!(Runtime::Docker.binary(), "docker");
         assert_eq!(Runtime::Podman.binary(), "podman");

@@ -806,6 +806,33 @@ mod tests {
     }
 
     #[test]
+    fn allowing_nesting_does_not_turn_the_warp_hook_on() {
+        let mut test_env = crate::scopes::test_env::TestEnv::new(&[
+            ("DX_ALLOW_NESTED", Some("1")),
+            ("DX_FORCE_WARPIFY", None),
+            ("DX_DISABLE_WARPIFY_AUTO", Some("1")),
+            ("NIX_SYSTEM", Some("x86_64-linux")),
+        ]);
+        let nix = test_env.fake_program("nix");
+        test_env.set("DX_NIX_PATH", nix.to_str());
+
+        let run = Run {
+            attr: ".#pure".to_string(),
+            pure: true,
+            impure: false,
+            profile: None,
+            switch: false,
+            warpify: false,
+            args: vec!["echo".to_string(), "hello".to_string()],
+        };
+        run.exec().unwrap();
+
+        let calls = test_env.calls("nix");
+        assert!(calls.contains("-c echo hello"), "{calls}");
+        assert!(!calls.contains("DX_WARPIFY"), "{calls}");
+    }
+
+    #[test]
     fn test_resolve_warpify_precedence() {
         // CLI flag always wins
         assert!(resolve_warpify_with_env(true, None, false, true));
