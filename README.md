@@ -27,7 +27,7 @@ This installs the `dx` binary and nothing else.
 
 `dx <command> --help` lists the options.
 
-`dx run shell` stashes uncommitted and untracked changes first. `git stash pop` brings them back.
+`dx run shell` refuses to start while you have uncommitted or untracked changes. With `--wip` it stashes them first and prints the line that brings them back.
 
 ## Optional environment scripts
 
