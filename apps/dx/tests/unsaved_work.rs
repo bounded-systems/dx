@@ -234,7 +234,10 @@ fn a_strict_build_refuses_unsaved_work_and_builds_nothing() {
 
     assert!(!output.status.success(), "{output:?}");
     let printed = String::from_utf8_lossy(&output.stderr);
-    assert!(printed.contains("Git tree is dirty (strict mode)"), "{printed}");
+    assert!(
+        printed.contains("Git tree is dirty (strict mode)"),
+        "{printed}"
+    );
     assert!(!repo.dir.path().join("built").exists(), "{printed}");
     repo.assert_work_is_there(&output);
     assert_eq!(repo.git(&["stash", "list"]), "");
