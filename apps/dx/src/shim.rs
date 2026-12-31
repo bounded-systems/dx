@@ -84,11 +84,13 @@ fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
+/// How every shim starts, and how dx knows one wherever it lies
+const SHIM_START: &str = "#!/bin/sh\n# Managed by dx";
+
 /// Generate shim script content
 fn shim_script(tool: &str) -> String {
     format!(
-        r#"#!/bin/sh
-# Managed by dx (do not edit). Tool: {tool}
+        r#"{SHIM_START} (do not edit). Tool: {tool}
 if [ -n "${{DX_SHIM_TOOL:-}}" ]; then
   echo "dx: recursion detected in shim for {tool}" >&2
   exit 127
@@ -345,24 +347,24 @@ pub fn called_by_shim(tool: &str) -> bool {
     std::env::var("DX_SHIM_TOOL").is_ok_and(|name| name == tool)
 }
 
-/// Run the tool a shim stands in for: from the command index, or else the first one on `PATH`.
-/// Shims themselves are passed over, so a shim cannot end up calling itself.
-pub fn run_shimmed(tool: &str, args: &[String]) -> Result<()> {
-    let shims = DxPaths::new()?.config_home().join("bin");
-    let shims = shims.canonicalize().unwrap_or(shims);
-    let is_shim_dir = |dir: &Path| dir.canonicalize().is_ok_and(|dir| dir == shims);
+/// Whether this file is one of dx's shims. A symlink to a shim is one too.
+fn is_shim(path: &Path) -> bool {
+    use std::io::Read;
+    let mut start = Vec::new();
+    fs::File::open(path)
+        .and_then(|file| file.take(SHIM_START.len() as u64).read_to_end(&mut start))
+        .is_ok_and(|_| start == SHIM_START.as_bytes())
+}
 
+/// Run the tool a shim stands in for: from the command index, or else the first one on `PATH`.
+/// A shim is passed over wherever it lies, so a shim cannot end up calling itself.
+pub fn run_shimmed(tool: &str, args: &[String]) -> Result<()> {
     // Without a usable index the tool on PATH still works.
-    let indexed = host_path(tool)
-        .ok()
-        .flatten()
-        .filter(|path| !path.parent().is_some_and(is_shim_dir));
+    let indexed = host_path(tool).ok().flatten().filter(|path| !is_shim(path));
     let found = indexed.or_else(|| {
         let path = std::env::var_os("PATH").unwrap_or_default();
-        let dirs: Vec<PathBuf> = std::env::split_paths(&path)
-            .filter(|dir| !is_shim_dir(dir))
-            .collect();
-        which_in(&dirs, tool)
+        std::env::split_paths(&path)
+            .find_map(|dir| which_in(&[dir], tool).filter(|path| !is_shim(path)))
     });
 
     match found {
