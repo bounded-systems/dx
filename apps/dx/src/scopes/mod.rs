@@ -18,3 +18,15 @@ pub use host as Host;
 pub use pod as Pod;
 pub use shell as Shell;
 pub use tool as Tool;
+
+/// Say how the command in a container ended. If it failed, dx ends here with the same code,
+/// so that a script sees the failure.
+fn end_as_container(status: std::process::ExitStatus) {
+    if status.success() {
+        eprintln!("✅ Container completed successfully");
+        return;
+    }
+    let code = status.code().unwrap_or(1);
+    eprintln!("⚠️  Container exited with code: {code}");
+    std::process::exit(code);
+}

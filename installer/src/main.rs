@@ -10,6 +10,10 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use tempfile::TempDir;
 
+/// What gives way to the new Home Manager configuration, relative to the home folder.
+const HM_CONFIG: &str = ".config/home-manager";
+const SHELL_FILES: [&str; 5] = [".zshenv", ".zshrc", ".bashrc", ".bash_profile", ".profile"];
+
 #[derive(Parser)]
 #[command(name = "dx-installer")]
 #[command(about = "Hermetic installer for dx development environment via Home Manager")]
@@ -64,6 +68,8 @@ struct InstallContext {
     hostname: String,
     timestamp: String,
     backup_dir: Option<PathBuf>,
+    /// What `move_aside` has moved and `put_back` has not returned, relative to the home folder.
+    moved: Vec<&'static str>,
     #[allow(dead_code)]
     temp_dir: TempDir,
 }
@@ -96,6 +102,7 @@ impl InstallContext {
             hostname,
             timestamp,
             backup_dir: None,
+            moved: Vec::new(),
             temp_dir,
         })
     }
@@ -264,28 +271,19 @@ impl InstallContext {
         Ok(manifest)
     }
 
+    /// Copy what Home Manager will replace. Nothing leaves its place here; see `move_aside`.
     fn backup_home_manager_config(&mut self, manifest: &mut BackupManifest) -> Result<()> {
-        let hm_config = self.home_dir.join(".config/home-manager");
+        let hm_config = self.home_dir.join(HM_CONFIG);
 
         if hm_config.exists() {
             self.warn("Existing Home Manager configuration found - will be moved to backup");
 
             // Recursively backup HM configuration
             self.backup_directory_recursive(&hm_config, "hm", manifest)?;
-
-            // Remove original if not dry run
-            if !self.args.dry_run {
-                fs::remove_dir_all(&hm_config)
-                    .with_context(|| format!("Failed to remove {:?}", hm_config))?;
-            }
-
-            self.info("Home Manager configuration backed up and removed");
         }
 
         // Also backup shell configuration files that Home Manager will manage
-        let shell_files = [".zshenv", ".zshrc", ".bashrc", ".bash_profile", ".profile"];
-
-        for &file in &shell_files {
+        for file in SHELL_FILES {
             let file_path = self.home_dir.join(file);
             if file_path.exists() {
                 self.info(&format!("Backing up shell configuration: {}", file));
@@ -294,16 +292,81 @@ impl InstallContext {
                     format!("shell_{}", file.trim_start_matches('.')),
                     backup_entry,
                 );
-
-                // Remove the original file if not dry run
-                if !self.args.dry_run {
-                    fs::remove_file(&file_path)
-                        .with_context(|| format!("Failed to remove shell file {:?}", file_path))?;
-                }
             }
         }
 
         Ok(())
+    }
+
+    /// Where `move_aside` puts a file of the home folder.
+    fn moved_path(&self, file: &str) -> PathBuf {
+        self.home_dir
+            .join(".dx/bak")
+            .join(&self.timestamp)
+            .join("moved")
+            .join(file)
+    }
+
+    /// Make room for the files Home Manager will link. Each one is renamed, so at every moment
+    /// it is whole, either in its place or in the backup folder.
+    fn move_aside(&mut self) -> Result<()> {
+        let files: Vec<&'static str> = std::iter::once(HM_CONFIG)
+            .chain(SHELL_FILES)
+            .filter(|file| self.home_dir.join(file).exists())
+            .collect();
+        if files.is_empty() {
+            return Ok(());
+        }
+
+        // Said first, so that it is on the screen even if the installer is cut off.
+        self.info(&format!(
+            "Moving aside: {}. If the installation is cut off, bring them back with:\n{}",
+            files.join(", "),
+            self.way_back(&files)
+        ));
+        if self.args.dry_run {
+            return Ok(());
+        }
+
+        for file in files {
+            let place = self.home_dir.join(file);
+            let moved = self.moved_path(file);
+            if let Some(parent) = moved.parent() {
+                fs::create_dir_all(parent)
+                    .with_context(|| format!("Failed to create {:?}", parent))?;
+            }
+            fs::rename(&place, &moved)
+                .with_context(|| format!("Failed to move {:?} to {:?}", place, moved))?;
+            self.moved.push(file);
+        }
+        Ok(())
+    }
+
+    /// Undo `move_aside`. A link in the place is Home Manager's new one and is replaced.
+    /// Anything else there is left alone, and the old file stays in the backup folder.
+    fn put_back(&mut self) {
+        for file in std::mem::take(&mut self.moved) {
+            let place = self.home_dir.join(file);
+            let free = match fs::symlink_metadata(&place) {
+                Ok(found) => found.file_type().is_symlink() && fs::remove_file(&place).is_ok(),
+                Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+            };
+            if free && fs::rename(self.moved_path(file), &place).is_ok() {
+                self.info(&format!("Put back: ~/{}", file));
+            } else {
+                self.warn(&format!("Could not put back: ~/{}", file));
+                self.moved.push(file);
+            }
+        }
+    }
+
+    /// One line per moved file that brings it back.
+    fn way_back(&self, files: &[&str]) -> String {
+        files
+            .iter()
+            .map(|file| format!("  mv ~/.dx/bak/{}/moved/{file} ~/{file}", self.timestamp))
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     fn backup_directory_recursive(
@@ -346,7 +409,8 @@ impl InstallContext {
         Ok(())
     }
 
-    fn activate_home_manager(&self) -> Result<()> {
+    /// Build the configuration and return its activation script. A dry run builds nothing.
+    fn build_home_manager(&self) -> Result<Option<PathBuf>> {
         self.info("Building Home Manager configuration...");
 
         // homeConfigurations is at flake root level, not per-system
@@ -368,7 +432,7 @@ impl InstallContext {
 
         if self.args.dry_run {
             self.info(&format!("Would run: {:?}", build_cmd));
-            return Ok(());
+            return Ok(None);
         }
 
         let build_output = build_cmd.output().context("Failed to execute nix build")?;
@@ -382,13 +446,20 @@ impl InstallContext {
 
         self.info(&format!("Built activation package: {}", activation_path));
 
-        // Run the activation script
-        let activate_script = format!("{}/activate", activation_path);
-        let mut activate_cmd = Command::new(&activate_script);
+        let activate_script = Path::new(&activation_path).join("activate");
+        if activation_path.is_empty() || !activate_script.is_file() {
+            return Err(anyhow!(
+                "nix build gave no activation script: {:?}",
+                activate_script
+            ));
+        }
+        Ok(Some(activate_script))
+    }
 
-        let activate_output = activate_cmd
-            .output()
-            .with_context(|| format!("Failed to execute activation script: {}", activate_script))?;
+    fn activate_home_manager(&self, activate_script: &Path) -> Result<()> {
+        let activate_output = Command::new(activate_script).output().with_context(|| {
+            format!("Failed to execute activation script: {:?}", activate_script)
+        })?;
 
         if !activate_output.status.success() {
             let stderr = String::from_utf8_lossy(&activate_output.stderr);
@@ -446,17 +517,27 @@ impl InstallContext {
         // Preflight checks
         self.preflight_checks()?;
 
+        // Build first: until this has succeeded, nothing may leave its place
+        let activate_script = self.build_home_manager()?;
+
         // Backup legacy files
         let mut manifest = self.find_and_backup_legacy_files()?;
 
-        // Backup Home Manager configuration (clobber)
+        // Backup Home Manager configuration
         self.backup_home_manager_config(&mut manifest)?;
 
         // Write backup manifest
         self.write_backup_manifest(&manifest)?;
 
-        // Activate Home Manager configuration
-        self.activate_home_manager()?;
+        // Make room, then activate Home Manager configuration
+        let activated = self.move_aside().and_then(|()| match &activate_script {
+            Some(script) => self.activate_home_manager(script),
+            None => Ok(()),
+        });
+        if activated.is_err() {
+            self.put_back();
+        }
+        activated?;
 
         // Validate installation
         self.validate_installation()?;
@@ -514,16 +595,17 @@ fn main() -> Result<()> {
         // Print rollback instructions
         if !context.args.quiet {
             eprintln!();
-            eprintln!("=== ROLLBACK INSTRUCTIONS ===");
-            eprintln!("If you had a previous Home Manager configuration:");
-            eprintln!("  rm -rf ~/.config/home-manager");
-            eprintln!(
-                "  cp -a ~/.dx/bak/{}/hm ~/.config/home-manager",
-                context.timestamp
-            );
-            eprintln!("  nix run home-manager -- switch");
-            eprintln!();
-            eprintln!("Backup location: ~/.dx/bak/{}", context.timestamp);
+            if context.moved.is_empty() {
+                eprintln!("Your shell files and Home Manager configuration are in their places.");
+            } else {
+                eprintln!("=== ROLLBACK INSTRUCTIONS ===");
+                eprintln!("To bring back your earlier files:");
+                eprintln!("{}", context.way_back(&context.moved));
+                if context.moved.contains(&HM_CONFIG) {
+                    eprintln!("Then, to use your earlier Home Manager configuration again:");
+                    eprintln!("  nix run home-manager -- switch");
+                }
+            }
         }
 
         return Err(e);
