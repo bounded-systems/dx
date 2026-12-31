@@ -224,3 +224,29 @@ fn a_build_inside_a_build_leaves_the_outer_stash_alone() {
     assert_eq!(repo.git(&["status", "--porcelain"]), "", "{output:?}");
     assert_eq!(repo.git(&["stash", "list"]).lines().count(), 1);
 }
+
+#[test]
+fn a_strict_build_refuses_unsaved_work_and_builds_nothing() {
+    let repo = Repo::with_unsaved_work();
+    repo.program("just", "touch ../built");
+
+    let output = repo.dx(&["build", "dx", "--strict"], &[]);
+
+    assert!(!output.status.success(), "{output:?}");
+    let printed = String::from_utf8_lossy(&output.stderr);
+    assert!(printed.contains("Git tree is dirty (strict mode)"), "{printed}");
+    assert!(!repo.dir.path().join("built").exists(), "{printed}");
+    repo.assert_work_is_there(&output);
+    assert_eq!(repo.git(&["stash", "list"]), "");
+}
+
+#[test]
+fn a_strict_build_of_a_clean_tree_builds() {
+    let repo = Repo::new();
+    repo.program("just", "touch ../built");
+
+    let output = repo.dx(&["build", "dx", "--strict"], &[]);
+
+    assert!(output.status.success(), "{output:?}");
+    assert!(repo.dir.path().join("built").exists(), "{output:?}");
+}
