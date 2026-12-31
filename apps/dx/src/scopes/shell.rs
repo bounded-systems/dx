@@ -261,7 +261,7 @@ impl Run {
             .unwrap_or(false)
         {
             eprintln!("[dx:debug] Nested shells explicitly allowed via DX_ALLOW_NESTED=1");
-            return self.exec_shell(&attr, interactive, true);
+            return self.exec_shell(&attr, interactive, resolve_warpify(self.warpify));
         }
 
         // Handle shell switching logic
@@ -803,6 +803,33 @@ mod tests {
         // Verify platform helpers are consistent with the main function
         let snippet = warpify_wrapper_snippet();
         assert!(snippet.contains(platform));
+    }
+
+    #[test]
+    fn allowing_nesting_does_not_turn_the_warp_hook_on() {
+        let mut test_env = crate::scopes::test_env::TestEnv::new(&[
+            ("DX_ALLOW_NESTED", Some("1")),
+            ("DX_FORCE_WARPIFY", None),
+            ("DX_DISABLE_WARPIFY_AUTO", Some("1")),
+            ("NIX_SYSTEM", Some("x86_64-linux")),
+        ]);
+        let nix = test_env.fake_program("nix");
+        test_env.set("DX_NIX_PATH", nix.to_str());
+
+        let run = Run {
+            attr: ".#pure".to_string(),
+            pure: true,
+            impure: false,
+            profile: None,
+            switch: false,
+            warpify: false,
+            args: vec!["echo".to_string(), "hello".to_string()],
+        };
+        run.exec().unwrap();
+
+        let calls = test_env.calls("nix");
+        assert!(calls.contains("-c echo hello"), "{calls}");
+        assert!(!calls.contains("DX_WARPIFY"), "{calls}");
     }
 
     #[test]
