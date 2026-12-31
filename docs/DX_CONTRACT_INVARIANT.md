@@ -47,7 +47,7 @@ git rev-parse --is-inside-work-tree
 - Builtin subcommands (`check`, `build`, `run`, `devshell`)
 
 #### Git Integration
-- Auto-stash dirty trees before devshell entry
+- Refuse devshell entry from a dirty tree and leave the work untouched; stash it only with `--wip`, and print the line that brings it back
 - Flake tracking enforcement for Nix compatibility
 - Clean working tree guarantees for reproducible builds
 
