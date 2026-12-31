@@ -36,15 +36,7 @@ jobs:
           }
       
       - name: Validate flake.nix
-        run: |
-          rc=0; nix flake check --keep-going --log-lines 500 > check.txt 2>&1 || rc=$?
-          cat check.txt
-          note() { local m=$2; m=${m//'%'/%25}; m=${m//$'\n'/%0A}; echo "::$3 title=$1::$m"; }
-          if [ "$rc" -ne 0 ]; then
-            grep -A16 -E '(> |^ *)(error|warning)(\[|:)|❌|FAILED|panicked|Diff in' check.txt | grep -vE 'Compiling|Checking|copying path' > a.txt || true
-            split -b 3500 a.txt part.; for p in $(ls part.* | head -9); do note "$p" "$(cat $p)" error; done
-          fi
-          exit "$rc"
+        run: nix flake check --keep-going
       
       - name: Verify flake.lock freshness
         run: |

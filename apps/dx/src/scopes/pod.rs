@@ -6,6 +6,9 @@ use std::env;
 use std::process::Command;
 use std::{fs, path::Path};
 
+const ALREADY_IN_POD: &str =
+    "[dx] Already in pod. Set DX_ALLOW_NESTED=1 to start another one inside it.";
+
 // Pod environment detection helpers
 fn detect_active_pod() -> bool {
     std::env::var("DX_POD_ACTIVE").is_ok()
@@ -480,9 +483,7 @@ impl Run {
                 eprintln!("🔄 Switching pod (auto)");
                 return self.exec_switch(attr);
             } else if interactive {
-                eprintln!(
-                    "[dx] Already in pod. Use 'dx run pod --switch' or set DX_ALLOW_NESTED=1."
-                );
+                eprintln!("{ALREADY_IN_POD}");
                 return Ok(());
             }
         }
@@ -780,6 +781,20 @@ mod tests {
         let system = "aarch64-darwin";
         let resolved = run.resolve_flake_attr(system);
         assert_eq!(resolved, ".#devShells.aarch64-darwin.pure");
+    }
+
+    #[test]
+    fn the_pod_hint_names_only_options_that_exist() {
+        let command = <Run as clap::Args>::augment_args(clap::Command::new("pod"));
+        let known: Vec<_> = command
+            .get_arguments()
+            .filter_map(|arg| arg.get_long())
+            .collect();
+        for word in ALREADY_IN_POD.split(|c: char| !c.is_alphanumeric() && c != '-') {
+            if let Some(option) = word.strip_prefix("--") {
+                assert!(known.contains(&option), "no --{option} in {known:?}");
+            }
+        }
     }
 
     #[test]
