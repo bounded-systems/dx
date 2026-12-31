@@ -1,7 +1,6 @@
 use crate::errors::{DxError, DxErrorCode, Result};
 use crate::nix::NixUtil;
 use crate::xdg_paths::DxPaths;
-use chrono;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;

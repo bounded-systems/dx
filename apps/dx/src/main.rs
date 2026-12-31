@@ -119,6 +119,7 @@ const EXAMPLES_RUN: &str = r#"EXAMPLES:
   dx run tool cargo build          # Route and run cargo build
   dx run shell --pure              # Enter pure development shell
   dx run shell -- cargo test       # Run command in shell context
+  dx run shell --wip               # Stash uncommitted work, then enter
   dx run pod --pure                # Enter pure development pod
   dx run pod -- cargo test         # Run command in pod context
   dx run container up --detach     # Start containers in background
