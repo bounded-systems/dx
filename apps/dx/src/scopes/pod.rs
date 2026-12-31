@@ -263,7 +263,7 @@ impl Run {
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
                 .as_secs();
-            let stash_msg = format!("dx-auto-stash-pod-{}", timestamp);
+            let stash_msg = format!("dx-auto-stash-pod-{}-{}", timestamp, std::process::id());
 
             // Stash both staged and unstaged changes
             let stash_id = super::shell::Run::git_stash(&stash_msg, &[])?;

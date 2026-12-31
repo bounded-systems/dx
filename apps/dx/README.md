@@ -30,7 +30,7 @@ This avoids accidentally deep nesting of environments.
 `dx run shell` refuses to start while there are uncommitted or untracked changes, as the
 [contract](../../docs/DX_CONTRACT_INVARIANT.md) asks. It lists them, leaves them as they are and
 exits with an error. Commit them if the command needs them. With `--wip`, dx puts them into a stash
-named `dx-auto-stash-<time>` and goes on without them. It prints the `git stash apply` line that
+named `dx-auto-stash-<time>-<process>` and goes on without them. It prints the `git stash apply` line that
 brings them back; dx does not run that line for you, and a copy stays in the stash list.
 `dx run pod` also stashes only with `--wip`, and prints the same line.
 

@@ -523,7 +523,11 @@ fn auto_stash_before_build(opts: &BuildOpts) -> Result<Option<String>> {
         );
     }
 
-    let message = format!("dx-auto-stash-build-{}", Utc::now().timestamp());
+    let message = format!(
+        "dx-auto-stash-build-{}-{}",
+        Utc::now().timestamp(),
+        std::process::id()
+    );
     let stash_id = Run::git_stash(&message, &["--keep-index"])?;
 
     eprintln!("dx: Uncommitted changes stashed as: {message}");

@@ -430,7 +430,7 @@ impl Run {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
             .as_secs();
-        let stash_msg = format!("dx-auto-stash-{}", timestamp);
+        let stash_msg = format!("dx-auto-stash-{}-{}", timestamp, std::process::id());
 
         // Stash both staged and unstaged changes
         let stash_id = Self::git_stash(&stash_msg, &[])?;
@@ -564,18 +564,22 @@ impl Run {
             ));
         }
 
-        // Git also succeeds when it found nothing it can stash, so look for the new stash
-        let newest = std::process::Command::new("git")
-            .args(["stash", "list", "-1", "--format=%H %gs"])
+        // Git also succeeds when it found nothing it can stash, so look for the new stash. It
+        // need not be the newest: another worktree may have added one to the same list since.
+        let stashes = std::process::Command::new("git")
+            .args(["stash", "list", "--format=%H %gs"])
             .output()?;
-        let newest = String::from_utf8_lossy(&newest.stdout);
-        match newest.split_once(' ') {
-            Some((id, title)) if title.contains(message) => Ok(id.to_string()),
-            _ => Err(DxError::new(
-                crate::errors::DxErrorCode::DXE1010,
-                "Git did not stash the uncommitted changes. Commit them, then run this again.",
-            )),
-        }
+        String::from_utf8_lossy(&stashes.stdout)
+            .lines()
+            .filter_map(|line| line.split_once(' '))
+            .find(|(_, title)| title.ends_with(message))
+            .map(|(id, _)| id.to_string())
+            .ok_or_else(|| {
+                DxError::new(
+                    crate::errors::DxErrorCode::DXE1010,
+                    "Git did not stash the uncommitted changes. Commit them, then run this again.",
+                )
+            })
     }
 }
 
