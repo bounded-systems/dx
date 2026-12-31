@@ -466,16 +466,8 @@ impl Run {
         Ok(!status_output.trim().is_empty())
     }
 
-    /// Switch to a new shell by replacing the current process
-    /// Uses execve on Unix platforms to avoid incrementing shell depth.
-    /// On Windows (non-unix), falls back to spawn + wait + exit.
-    fn exec_switch(&self, attr: &str) -> Result<()> {
-        use std::os::unix::process::CommandExt;
-
-        // Get user's preferred shell from environment
-        let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/bash".to_string());
-
-        // Build nix develop command that will replace the current process
+    /// The Nix command a switch becomes: the devshell, with `shell` as a login shell in it.
+    fn switch_command(&self, attr: &str, shell: &str) -> std::process::Command {
         let mut cmd = std::process::Command::new("nix");
         cmd.args([
             "develop",
@@ -489,14 +481,28 @@ impl Run {
             cmd.arg("--impure");
         }
 
+        // Replace current process with an interactive login shell
+        cmd.args(["-c", &format!("exec {} -l", shell)]);
+        cmd
+    }
+
+    /// Switch to a new shell by replacing the current process
+    /// Uses execve on Unix platforms to avoid incrementing shell depth.
+    /// On Windows (non-unix), falls back to spawn + wait + exit.
+    fn exec_switch(&self, attr: &str) -> Result<()> {
+        use std::os::unix::process::CommandExt;
+
+        // Get user's preferred shell from environment
+        let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/bash".to_string());
+
+        // Build nix develop command that will replace the current process
+        let mut cmd = self.switch_command(attr, &shell);
+
         // Mark this as an intentional switch to avoid recursion
         cmd.env("DX_SWITCH", "1");
 
         // When switching, we explicitly don't want nesting
         cmd.env_remove("DX_ALLOW_NESTED");
-
-        // Replace current process with an interactive login shell
-        cmd.args(["-c", &format!("exec {} -l", shell)]);
 
         // Ensure all stdio is inherited
         cmd.stdin(std::process::Stdio::inherit())
@@ -751,6 +757,22 @@ mod tests {
         ];
         let result = sh_escape_args(&args);
         assert_eq!(result, "'bash' '-c' 'echo \"it'\"'\"'s working\"'");
+    }
+
+    #[test]
+    fn a_switch_names_the_shell_as_a_program() {
+        #[derive(clap::Parser)]
+        struct Line {
+            #[command(flatten)]
+            run: Run,
+        }
+        let line = <Line as clap::Parser>::parse_from(["shell", "--switch"]);
+        let cmd = line.run.switch_command(".#default", "/bin/zsh");
+        let words: Vec<_> = cmd.get_args().map(|word| word.to_str().unwrap()).collect();
+
+        // Nix starts the first word after -c itself; no shell reads the line
+        let command = words.iter().position(|word| *word == "-c").unwrap();
+        assert_eq!(words[command..], ["-c", "/bin/zsh", "-l"], "{words:?}");
     }
 
     #[test]
