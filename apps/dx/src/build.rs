@@ -104,12 +104,16 @@ pub fn build_dx(opts: BuildOpts) -> Result<()> {
                  • Remove --strict flag\n  \
                  • Use --wip to auto-stash"
             );
-        } else if opts.wip && !git.clean {
-            auto_stash_before_build(&opts)?;
         } else if !opts.wip && !git.clean && opts.verbose {
             eprintln!("dx: Warning - building with dirty git tree");
             eprintln!("dx: {}", git.summary());
         }
+    }
+
+    // Not from `git_status`: that needs a git in the default Nix profile, and without one
+    // --wip would be passed over in silence.
+    if opts.wip && is_git_dirty()? {
+        auto_stash_before_build(&opts)?;
     }
 
     // Detect backend based on options and environment
