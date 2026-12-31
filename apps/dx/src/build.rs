@@ -1,4 +1,5 @@
 use crate::git::GitStatus;
+use crate::scopes::shell::{restore_line, Run};
 use anyhow::{bail, Context, Result};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -90,8 +91,6 @@ impl BuildProvenance {
 }
 
 pub fn build_dx(opts: BuildOpts) -> Result<()> {
-    let start_time = Utc::now();
-
     // Get initial git status for provenance tracking
     let git_status = GitStatus::check(None).ok();
 
@@ -104,13 +103,33 @@ pub fn build_dx(opts: BuildOpts) -> Result<()> {
                  • Remove --strict flag\n  \
                  • Use --wip to auto-stash"
             );
-        } else if opts.wip && !git.clean {
-            auto_stash_before_build(&opts)?;
         } else if !opts.wip && !git.clean && opts.verbose {
             eprintln!("dx: Warning - building with dirty git tree");
             eprintln!("dx: {}", git.summary());
         }
     }
+
+    // Not from `git_status`: that needs a git in the default Nix profile, and without one
+    // --wip would be passed over in silence.
+    let stash_id = if opts.wip && is_git_dirty()? {
+        auto_stash_before_build(&opts)?
+    } else {
+        None
+    };
+
+    let build_result = build_with_backend(opts, git_status);
+
+    // Bring the work back however the build ended
+    if let Some(id) = stash_id {
+        let restored = restore_stash(&id);
+        return build_result.and(restored);
+    }
+
+    build_result
+}
+
+fn build_with_backend(opts: BuildOpts, git_status: Option<GitStatus>) -> Result<()> {
+    let start_time = Utc::now();
 
     // Detect backend based on options and environment
     let detection = match opts.backend {
@@ -169,11 +188,6 @@ pub fn build_dx(opts: BuildOpts) -> Result<()> {
             eprintln!("{}", provenance.human_summary());
             eprintln!("--- End Provenance ---\n");
         }
-    }
-
-    // Restore stash if we auto-stashed
-    if opts.wip && was_stashed() {
-        restore_stash(&opts)?;
     }
 
     build_result
@@ -480,57 +494,60 @@ fn ensure_clean_git(opts: &BuildOpts) -> Result<()> {
     Ok(())
 }
 
-fn auto_stash_before_build(opts: &BuildOpts) -> Result<()> {
+/// Stash the uncommitted work and return the stash's id, or `None` in a dry run
+fn auto_stash_before_build(opts: &BuildOpts) -> Result<Option<String>> {
     if opts.verbose {
         eprintln!("dx: Auto-stashing dirty tree before build");
     }
 
-    if !opts.dry_run {
-        let status = Command::new("git")
-            .args([
-                "stash",
-                "push",
-                "--include-untracked",
-                "--keep-index",
-                "-m",
-                "dx build --wip auto-stash",
-            ])
-            .status()
-            .context("failed to stash changes")?;
-
-        if !status.success() {
-            bail!("failed to stash changes before build");
-        }
+    if opts.dry_run {
+        return Ok(None);
     }
 
-    // Mark that we stashed (for cleanup)
-    std::env::set_var("DX_BUILD_STASHED", "1");
-    Ok(())
+    // The build sees what is staged. Git could not put later changes to the same file back
+    // on top of that without a conflict, so refuse before anything is touched.
+    let output = Command::new("git")
+        .args(["status", "--porcelain"])
+        .output()
+        .context("failed to check git status")?;
+    let status = String::from_utf8_lossy(&output.stdout);
+    let staged_and_changed: Vec<&str> = status
+        .lines()
+        .filter(|line| !line.starts_with([' ', '?']) && line.as_bytes().get(1) != Some(&b' '))
+        .collect();
+    if !staged_and_changed.is_empty() {
+        bail!(
+            "dx did not build, and changed nothing: these files are staged and then changed again.\n  \
+             {}\nStage the later changes too (git add), or commit, then run this again.",
+            staged_and_changed.join("\n  ")
+        );
+    }
+
+    let message = format!("dx-auto-stash-build-{}", Utc::now().timestamp());
+    let stash_id = Run::git_stash(&message, &["--keep-index"])?;
+
+    eprintln!("dx: Uncommitted changes stashed as: {message}");
+    eprintln!("dx: They come back after the build. If it is interrupted, bring them back with:");
+    eprintln!("  {}", restore_line(&stash_id));
+    Ok(Some(stash_id))
 }
 
-fn was_stashed() -> bool {
-    std::env::var("DX_BUILD_STASHED").is_ok()
-}
+fn restore_stash(stash_id: &str) -> Result<()> {
+    let output = Command::new("git")
+        .args(["stash", "apply", "--index", stash_id])
+        .output()
+        .context("failed to restore stash")?;
 
-fn restore_stash(opts: &BuildOpts) -> Result<()> {
-    if opts.verbose {
-        eprintln!("dx: Restoring auto-stash after build");
+    if output.status.success() {
+        eprintln!("dx: Your changes are back. A copy stays in the stash list.");
+        return Ok(());
     }
 
-    if !opts.dry_run {
-        let status = Command::new("git")
-            .args(["stash", "pop"])
-            .status()
-            .context("failed to restore stash")?;
-
-        if !status.success() {
-            eprintln!("warning: failed to restore stash automatically");
-            eprintln!("  Run 'git stash pop' manually to restore your changes");
-        }
-    }
-
-    std::env::remove_var("DX_BUILD_STASHED");
-    Ok(())
+    eprintln!("{}", String::from_utf8_lossy(&output.stderr).trim_end());
+    eprintln!("dx: Git could not put all your changes back. They are safe in the stash.");
+    eprintln!("dx: Move or commit the files Git names above, then run:");
+    eprintln!("  {}", restore_line(stash_id));
+    bail!("your changes are still in the stash; the lines above say how to bring them back")
 }
 
 // Cargo path validation helpers
