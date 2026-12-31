@@ -460,9 +460,7 @@ impl NixUtil {
         let mut cmd = NixCmd::new("develop")
             .arg(attr)
             .no_write_lock_file()
-            .accept_flake_config()
-            .arg("-c")
-            .args(command_args);
+            .accept_flake_config();
 
         if impure {
             cmd = cmd.impure();
@@ -471,17 +469,9 @@ impl NixUtil {
             cmd = cmd.accept_flake_config();
         }
 
-        // Forward terminal and Warp-related environment variables for auto-warpify
-        cmd = cmd.args([
-            "--keep",
-            "TERM_PROGRAM",
-            "--keep",
-            "WARP_SESSION_ID",
-            "--keep",
-            "WARP_IS_LOCAL_SHELL_SESSION",
-            "--keep",
-            "TERM_PROGRAM_VERSION",
-        ]);
+        // Last, because Nix gives every word after -c to the command. The terminal and Warp
+        // variables need no option: without --ignore-environment Nix passes them all on.
+        cmd = cmd.arg("-c").args(command_args);
 
         let output = cmd.run()?;
         Ok(output.exit_code)
