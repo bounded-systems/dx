@@ -1,6 +1,6 @@
 name: dx tests
 
-# Runs dx's own unit tests: 34 of its 41 test files. Not run here, and why:
+# Runs dx's own tests: 35 of its 42 test files. Not run here, and why:
 #   apps/dx/src/builders/pod.rs, process.rs, scopes/self.rs
 #     no module names them, so they are never compiled
 #   apps/dx/tests/config.rs, integration.rs, shell_tests.rs
@@ -38,7 +38,7 @@ jobs:
           XDG_CONFIG_HOME: ${{ runner.temp }}/xdg/config
           XDG_CACHE_HOME: ${{ runner.temp }}/xdg/cache
           XDG_STATE_HOME: ${{ runner.temp }}/xdg/state
-        run: cargo test --locked -p dx --bin dx -- --test-threads=1 2>&1 | tee "$RUNNER_TEMP/dx-tests.log"
+        run: cargo test --locked --no-fail-fast -p dx --bin dx --test unsaved_work -- --test-threads=1 2>&1 | tee "$RUNNER_TEMP/dx-tests.log"
 
       # Runs even if the step above is red, so one run shows every failure.
       - name: Test the libraries
