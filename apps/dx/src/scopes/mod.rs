@@ -6,6 +6,8 @@ pub mod flake;
 pub mod host;
 pub mod pod;
 pub mod shell;
+#[cfg(test)]
+mod test_env;
 pub mod tool;
 
 // Re-export for easy access
