@@ -18,7 +18,7 @@ struct Cli {
     verbose: bool,
 
     /// Output format
-    #[arg(long, value_enum, default_value = "human")]
+    #[arg(long, global = true, value_enum, default_value = "human")]
     format: OutputFormat,
 }
 
@@ -215,20 +215,23 @@ fn verify_provenance(verbose: bool) -> Result<bool> {
     let mut issues = Vec::new();
 
     // Verify git state hasn't changed dramatically
-    if let Ok(current_git) = collect_git_info(verbose) {
-        if current_git.commit_sha != record.git.commit_sha {
-            issues.push(format!(
-                "Git commit changed from {} to {}",
-                &record.git.commit_sha[..8],
-                &current_git.commit_sha[..8]
-            ));
+    match collect_git_info(verbose) {
+        Ok(current_git) => {
+            if current_git.commit_sha != record.git.commit_sha {
+                issues.push(format!(
+                    "Git commit changed from {} to {}",
+                    &record.git.commit_sha[..8],
+                    &current_git.commit_sha[..8]
+                ));
+            }
+            if current_git.is_dirty != record.git.is_dirty {
+                issues.push(format!(
+                    "Git dirty state changed from {} to {}",
+                    record.git.is_dirty, current_git.is_dirty
+                ));
+            }
         }
-        if current_git.is_dirty != record.git.is_dirty {
-            issues.push(format!(
-                "Git dirty state changed from {} to {}",
-                record.git.is_dirty, current_git.is_dirty
-            ));
-        }
+        Err(error) => issues.push(format!("Git state could not be read: {error:#}")),
     }
 
     // Verify system integrity
