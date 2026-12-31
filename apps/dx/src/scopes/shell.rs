@@ -264,8 +264,8 @@ impl Run {
             return self.exec_shell(&attr, interactive, resolve_warpify(self.warpify));
         }
 
-        // Handle shell switching logic
-        if crate::envctl::detect_devshell() {
+        // Handle shell switching logic. A switch opens a shell, so a given command never switches.
+        if interactive && crate::envctl::detect_devshell() {
             // Check if spawned by nix shell by env var heuristic
             let is_nix_subshell = std::env::var("IN_NIX_SHELL").is_ok();
 
@@ -285,7 +285,7 @@ impl Run {
                 eprintln!("🔄 Switching devshell ({})", mode);
                 std::env::set_var("DX_SWITCH", "1");
                 return self.exec_switch(&attr);
-            } else if interactive {
+            } else {
                 // Auto-switch disabled - show hint
                 eprintln!("[dx] Already in devshell. Use --switch to replace current shell.");
                 return Ok(());
