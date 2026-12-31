@@ -481,8 +481,9 @@ impl Run {
             cmd.arg("--impure");
         }
 
-        // Replace current process with an interactive login shell
-        cmd.args(["-c", &format!("exec {} -l", shell)]);
+        // Replace current process with an interactive login shell. Nix starts the first word
+        // after -c itself, so the program and its option are separate words.
+        cmd.args(["-c", shell, "-l"]);
         cmd
     }
 
