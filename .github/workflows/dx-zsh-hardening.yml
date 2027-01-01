@@ -1,6 +1,6 @@
 name: DX Zsh Hardening CI
 
-# Hosted macOS jobs run for a published release or by hand, never on pull requests or pushes.
+# Runs for a published release or by hand, on hosted Linux. Hosted Macs are not used, so nothing here checks dx on macOS.
 on:
   release:
     types: [published]
@@ -13,7 +13,7 @@ env:
 
 jobs:
   build-and-check:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     
     steps:
     - name: Checkout repository
@@ -96,7 +96,7 @@ jobs:
         retention-days: 30
 
   integration-test:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     needs: build-and-check
     
     steps:
