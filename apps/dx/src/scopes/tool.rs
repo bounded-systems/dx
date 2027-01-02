@@ -32,6 +32,11 @@ pub struct Run {
 
 impl Run {
     pub fn exec(self) -> Result<()> {
+        // A shim stands in for the tool in every folder, so the flake there has no say.
+        if crate::shim::called_by_shim(&self.name) {
+            return crate::shim::run_shimmed(&self.name, &self.args);
+        }
+
         // Check if router index needs refresh or if forced
         let mut router_index = RouterIndex::new();
 

@@ -38,7 +38,7 @@ jobs:
           XDG_CONFIG_HOME: ${{ runner.temp }}/xdg/config
           XDG_CACHE_HOME: ${{ runner.temp }}/xdg/cache
           XDG_STATE_HOME: ${{ runner.temp }}/xdg/state
-        run: cargo test --locked --no-fail-fast -p dx --bin dx --test unsaved_work -- --test-threads=1 2>&1 | tee "$RUNNER_TEMP/dx-tests.log"
+        run: cargo test --locked --no-fail-fast -p dx --bin dx --test unsaved_work --test shims -- --test-threads=1 2>&1 | tee "$RUNNER_TEMP/dx-tests.log"
 
       # Runs even if the step above is red, so one run shows every failure.
       - name: Test the libraries

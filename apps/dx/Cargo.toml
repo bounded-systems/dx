@@ -19,6 +19,10 @@ name = "integration_test"
 path = "tests/integration_test.rs"
 
 [[test]]
+name = "shims"
+path = "tests/shims.rs"
+
+[[test]]
 name = "unsaved_work"
 path = "tests/unsaved_work.rs"
 
